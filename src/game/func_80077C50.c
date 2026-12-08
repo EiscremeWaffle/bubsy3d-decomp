@@ -18,7 +18,7 @@ ComponentRotationMatrix *func_80077C50(
     register int32_t sine_z __asm__("$13");
     register int32_t cosine_z __asm__("$10");
     register uint32_t packed __asm__("$25");
-    register uint32_t index __asm__("$24");
+    uint32_t index;
     register int32_t x_part;
     register int32_t z_part;
     register ComponentRotationMatrix *result __asm__("$2") = output;
@@ -30,79 +30,65 @@ ComponentRotationMatrix *func_80077C50(
     ComponentRotationMatrix *result = output;
 #endif
 
+#ifdef BUBSY3D_MATCH_ORIGINAL_L0
+    __asm__ volatile("" : "=r"(result) : "0"(result));
+#endif
+
     angle = (int16_t)angles[0];
+    index = (uint32_t)angle & 0xFFFu;
     if (angle < 0) {
         index = (uint32_t)-angle & 0xFFFu;
-#ifdef BUBSY3D_MATCH_ORIGINAL_L0
-        __asm__ volatile("" : "=r"(index) : "0"(index));
-#endif
         packed = ROTATION_TABLE_ENTRY(index);
         sine_x = -(int16_t)packed;
         cosine_x = (int16_t)(packed >> 16);
     } else {
-        index = (uint32_t)angle & 0xFFFu;
-#ifdef BUBSY3D_MATCH_ORIGINAL_L0
-        __asm__ volatile("" : "=r"(index) : "0"(index));
-#endif
         packed = ROTATION_TABLE_ENTRY(index);
         sine_x = (int16_t)packed;
         cosine_x = (int16_t)(packed >> 16);
     }
 
     angle = (int16_t)angles[1];
+    index = (uint32_t)angle & 0xFFFu;
     if (angle < 0) {
         index = (uint32_t)-angle & 0xFFFu;
-#ifdef BUBSY3D_MATCH_ORIGINAL_L0
-        __asm__ volatile("" : "=r"(index) : "0"(index));
-#endif
         packed = ROTATION_TABLE_ENTRY(index);
         sine_y = -(int16_t)packed;
         cosine_y = (int16_t)(packed >> 16);
     } else {
-        index = (uint32_t)angle & 0xFFFu;
-#ifdef BUBSY3D_MATCH_ORIGINAL_L0
-        __asm__ volatile("" : "=r"(index) : "0"(index));
-#endif
         packed = ROTATION_TABLE_ENTRY(index);
         sine_y = (int16_t)packed;
         cosine_y = (int16_t)(packed >> 16);
     }
     angle_z = (int16_t)angles[2];
 
-    result->elements[2] = (uint16_t)sine_y;
-    result->elements[5] = (uint16_t)Q12_NEGATIVE_PRODUCT(cosine_y, sine_x);
-    result->elements[8] = (uint16_t)Q12_PRODUCT(cosine_y, cosine_x);
+    output->elements[2] = (uint16_t)sine_y;
+    output->elements[5] = (uint16_t)Q12_NEGATIVE_PRODUCT(cosine_y, sine_x);
+    output->elements[8] = (uint16_t)Q12_PRODUCT(cosine_y, cosine_x);
 
     angle = angle_z;
+    index = (uint32_t)angle & 0xFFFu;
     if (angle < 0) {
         index = (uint32_t)-angle & 0xFFFu;
-#ifdef BUBSY3D_MATCH_ORIGINAL_L0
-        __asm__ volatile("" : "=r"(index) : "0"(index));
-#endif
         packed = ROTATION_TABLE_ENTRY(index);
         sine_z = -(int16_t)packed;
         cosine_z = (int16_t)(packed >> 16);
     } else {
-        index = (uint32_t)angle & 0xFFFu;
-#ifdef BUBSY3D_MATCH_ORIGINAL_L0
-        __asm__ volatile("" : "=r"(index) : "0"(index));
-#endif
         packed = ROTATION_TABLE_ENTRY(index);
         sine_z = (int16_t)packed;
         cosine_z = (int16_t)(packed >> 16);
     }
 
-    result->elements[0] = (uint16_t)Q12_PRODUCT(cosine_z, cosine_y);
-    result->elements[1] = (uint16_t)Q12_NEGATIVE_PRODUCT(sine_z, cosine_y);
+    output->elements[0] = (uint16_t)Q12_PRODUCT(cosine_z, cosine_y);
+    output->elements[1] = (uint16_t)Q12_NEGATIVE_PRODUCT(sine_z, cosine_y);
     x_part = Q12_PRODUCT(cosine_z, -sine_y);
-    result->elements[3] = (uint16_t)(
+    output->elements[3] = (uint16_t)(
         Q12_PRODUCT(sine_z, cosine_x) - Q12_PRODUCT(x_part, sine_x));
-    result->elements[6] = (uint16_t)(
+    output->elements[6] = (uint16_t)(
         Q12_PRODUCT(sine_z, sine_x) + Q12_PRODUCT(x_part, cosine_x));
     z_part = Q12_PRODUCT(sine_z, -sine_y);
-    result->elements[4] = (uint16_t)(
+    output->elements[4] = (uint16_t)(
         Q12_PRODUCT(cosine_z, cosine_x) + Q12_PRODUCT(z_part, sine_x));
-    result->elements[7] = (uint16_t)(
+    output->elements[7] = (uint16_t)(
         Q12_PRODUCT(cosine_z, sine_x) - Q12_PRODUCT(z_part, cosine_x));
     return result;
 }

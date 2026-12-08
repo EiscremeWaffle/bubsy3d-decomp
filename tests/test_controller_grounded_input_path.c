@@ -1,6 +1,8 @@
-#include "controller_bitmap_gate.h"
-#include "controller_grounded_input_path.h"
-#include "controller_mode_one_tail.h"
+#include "controller_context.h"
+#include "cyclic_entries.h"
+#include "game_transition.h"
+#include "input_events.h"
+#include "texture_font_slots.h"
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -25,7 +27,7 @@ typedef struct ProbeInput {
 } ProbeInput;
 
 typedef struct ProbeOutput {
-    uint32_t outcome, buttons, selected, mode, latch_1, latch_2, port_mode, selector;
+    uint32_t buttons, latch_1, latch_2, port_mode, selector;
     uint32_t timeout, hold, bitmap, row_1, pressed_2_4, released_2_5, secondary, event_count, lifecycle;
     uint32_t events[16], snapshots[16];
     uint32_t mode_state, pulse_enabled, pulse_value, pulse_direction, pulse_selection, prompt;
@@ -37,39 +39,40 @@ typedef struct ProbeOutput {
 } ProbeOutput;
 
 _Static_assert(sizeof(ProbeInput) == 30 * sizeof(uint32_t), "probe input layout");
-_Static_assert(sizeof(ProbeOutput) == 88 * sizeof(uint32_t), "probe output layout");
+_Static_assert(sizeof(ProbeOutput) == 85 * sizeof(uint32_t), "probe output layout");
 
-volatile uint8_t g_controller_second_port_mode;
-volatile int16_t g_controller_port_selection;
-volatile uint8_t g_controller_timeout_ticks;
-volatile uint8_t g_controller_button_hold;
-volatile uint8_t g_controller_action_latched;
-volatile uint32_t g_controller_lifecycle_state;
+void func_80023E94(GameTransitionEventRecord *record);
+
+const char g_game_source_path[] = "source";
+uint8_t g_controller_timeout_ticks;
+uint8_t g_controller_pulse_enabled;
+uint8_t g_controller_action_latched;
+uint8_t g_controller_pulse_selection;
+uint8_t g_controller_button_hold;
+uint8_t g_controller_port_1_latched;
+uint8_t g_controller_port_2_latched;
 volatile int32_t g_controller_cycle_cursor;
-volatile uint8_t g_controller_pulse_enabled;
-volatile uint8_t g_controller_pulse_value;
-volatile uint8_t g_controller_pulse_direction;
-volatile uint8_t g_controller_pulse_selection;
+uint8_t g_controller_pulse_value;
+uint8_t g_controller_pulse_direction;
+uint32_t g_controller_button_bitmap;
 int8_t g_controller_prompt_tag;
 int8_t g_controller_pulse_tag_a;
 int8_t g_controller_pulse_tag_b;
 int8_t g_controller_button_tag;
-int32_t g_unknown_800BDF10;
-int32_t g_unknown_800BDF14;
-volatile uint8_t g_unknown_800BE680;
-uint8_t g_controller_prompt_text[4];
-const char g_controller_cycle_condition[] = "condition";
-const char g_controller_cycle_source[] = "source";
+uint8_t g_unknown_800BE680;
+ControllerRuntimeFlags *g_level_config;
+ControllerPortSession g_controller_port_session;
+int32_t g_controller_lifecycle_state;
+uint32_t g_controller_pressed_events[4][16];
+uint32_t g_controller_released_events[4][16];
+
 static ControllerRuntimeFlags runtime_flags;
-ControllerRuntimeFlags *volatile g_controller_runtime_flags = &runtime_flags;
 static ControllerGameContext game_context;
 static GameTransitionEventRecord event;
 static ProbeInput current;
 static ProbeOutput output;
-static uint32_t bitmap, pressed[4][16], released[4][16];
-static int32_t rows[4];
 static int ui_setup_callback;
-static uint32_t ui_tag_index;
+static uint32_t ui_tag_index, ui_prompt_index, ui_color_index;
 
 static void record_tail_call(uint32_t call) {
     assert(output.tail_call_count < 3);
@@ -102,15 +105,23 @@ static int32_t expected_ui_tag(void) {
     return (int8_t)(uint8_t)tag;
 }
 
-void func_800486D0(void *text, int32_t x, int32_t y, int8_t *tag) {
+int32_t func_800486D0(const char *text, int16_t x, int16_t y, int8_t *tag) {
     if (ui_setup_callback) {
+        static const char *const texts[3] = {"QUIT LEVEL?", "YES", "NO"};
+        static const int16_t positions[3][2] = {{160, 180}, {240, 230}, {240, 275}};
+        int8_t *const tags[3] = {&g_controller_prompt_tag, &g_controller_pulse_tag_a, &g_controller_pulse_tag_b};
+
+        assert(ui_prompt_index < 3);
+        assert(strcmp(text, texts[ui_prompt_index]) == 0);
+        assert(x == positions[ui_prompt_index][0] && y == positions[ui_prompt_index][1]);
+        assert(tag == tags[ui_prompt_index]);
+        ui_prompt_index++;
         record_ui_call(5);
-        assert(tag != 0);
         *tag = (int8_t)(uint8_t)(current.prompt ^ 0x55U);
-        return;
+        return 1;
     }
     record_tail_call(1);
-    assert(text == g_controller_prompt_text && x == 180 && y == 100);
+    assert(strcmp(text, "GAME OVER!") == 0 && x == 180 && y == 100);
     assert(tag == &g_controller_prompt_tag);
     *tag = (int8_t)(uint8_t)(current.prompt ^ 0x55U);
     if (current.mutations & 512U) {
@@ -118,6 +129,7 @@ void func_800486D0(void *text, int32_t x, int32_t y, int8_t *tag) {
         g_controller_pulse_enabled ^= 1U;
         g_controller_pulse_value ^= 0x80U;
     }
+    return 1;
 }
 
 int32_t func_80048504(int32_t tag) {
@@ -150,8 +162,12 @@ void func_8002C370(void) {
 }
 
 int32_t func_800481D4(int32_t tag, int32_t first, int32_t second) {
+    int8_t *const tags[3] = {&g_controller_prompt_tag, &g_controller_pulse_tag_a, &g_controller_pulse_tag_b};
+
     record_ui_call(6);
     assert(first == 0x1000 && second == 0x1000);
+    assert(ui_color_index < 3 && tag == *tags[ui_color_index]);
+    ui_color_index++;
     return tag;
 }
 
@@ -171,13 +187,14 @@ uint32_t func_8006BB84(int32_t value) {
     return 0;
 }
 
-void func_8004F688(void) {
+uint8_t func_8004F688(void) {
     assert(!"state-three setup is outside this integrated fixture");
+    return 0;
 }
 
 void func_80027114(int32_t first, int32_t second) {
     record_ui_call(5);
-    assert((first == 0 && second == 1) || (first == 1 && second == 1));
+    assert(first == 0 && second == 1);
 }
 
 int32_t func_800483C0(int32_t tag) {
@@ -212,21 +229,20 @@ int32_t func_8003AA1C(void **context) {
     *context = &game_context;
     if (current.mutations & 1U) {
         event.payload.input.buttons ^= 0x11111111U;
-        g_controller_second_port_mode ^= 1U;
-        rows[2] = (rows[2] & ~0xFF) | g_controller_second_port_mode;
+        g_controller_port_session.second_port_mode ^= 1U;
     }
     return 1;
 }
 
 uint8_t func_8001BCE4(void) {
     if (current.mutations & 2U) {
-        g_controller_port_selection ^= 1;
+        g_controller_port_session.port_selection ^= 1;
     }
     return (uint8_t)current.mode;
 }
 
-void func_8001AE88(uint32_t *sample) {
-    *sample = current.sample;
+void func_8001AE88(int32_t *sample) {
+    *sample = (int32_t)current.sample;
     if (current.mutations & 4U) {
         event.payload.input.buttons = current.replacement;
     }
@@ -277,11 +293,12 @@ void func_8001B558(
     assert(output.event_count < 16);
     assert(argument_6 == 0 && argument_7 == 0);
     output.events[output.event_count] = (uint32_t)event_id;
-    output.snapshots[output.event_count++] = bitmap;
+    output.snapshots[output.event_count++] = g_controller_button_bitmap;
     if (mode == 5) {
         assert(event_flags == 0xFFFF && heading == 0xFFFF);
         if (event_id == 5) {
             assert(*(int32_t *)argument_4 == 0x200 && *(int32_t *)argument_5 == 0x1E0);
+            if (current.mutations & 32768U) g_controller_pulse_selection ^= 1U;
         } else {
             assert(event_id == 1 && argument_4 == 0 && argument_5 == 0);
         }
@@ -292,16 +309,17 @@ void func_8001B558(
         assert(mode == 4 && event_flags == 0xFFFE && heading == 0);
         assert(argument_4 == 0 && argument_5 == 0);
         if ((current.mutations & 64U) && output.event_count == 1) {
-            bitmap |= 1U << 5;
-            g_controller_port_selection = 1;
-            rows[1] = 2;
-            pressed[2][4] = 0x1F1;
-            released[2][5] = 0x222;
+            g_controller_button_bitmap |= 1U << 5;
+            g_controller_port_session.port_selection = 1;
+            g_controller_port_session.event_rows[1] = 2;
+            g_controller_pressed_events[2][4] = 0x1F1;
+            g_controller_released_events[2][5] = 0x222;
         }
     }
 }
 
 int32_t func_80062890(void) {
+    if (current.mutations & 16384U) g_controller_pulse_selection ^= 1U;
     return 0;
 }
 
@@ -338,12 +356,12 @@ void func_80038430(GameCyclicEntry *entry) {
     assert(!"display update is outside this fixture's bounded path");
 }
 
-int32_t func_800222E0(void) {
+uint8_t func_800222E0(void) {
     output.ready_calls++;
     if (current.mutations & 4096U) {
         g_controller_action_latched ^= 0x55U;
     }
-    return (int32_t)current.ready;
+    return (uint8_t)current.ready;
 }
 
 void func_80023A84(void) {
@@ -354,25 +372,14 @@ void func_80023A84(void) {
     }
 }
 
-static void emit_event(
-    void *context, int32_t event_id, int32_t mode, uintptr_t event_flags, int32_t heading,
-    void *argument_4, void *argument_5, void *argument_6, void *argument_7
-) {
-    assert(context == 0);
-    func_8001B558(event_id, mode, event_flags, heading, argument_4, argument_5, argument_6, argument_7);
-}
-
 static ProbeOutput run_probe(const ProbeInput *input) {
-    ControllerInputPrepareState prepare;
-    ControllerInputRouteResult route;
-    ControllerBitmapDispatch dispatch;
-    GameCyclicEntry cycle_entry = {{0}};
     unsigned int row, bit;
 
     assert(input->selector < 2);
     current = *input;
     memset(&event, 0, sizeof(event));
     memset(&game_context, 0, sizeof(game_context));
+    memset(&g_controller_port_session, 0, sizeof(g_controller_port_session));
     memset(&output, 0, sizeof(output));
     memset(output.events, 0xFF, sizeof(output.events));
     memset(output.snapshots, 0xFF, sizeof(output.snapshots));
@@ -381,16 +388,18 @@ static ProbeOutput run_probe(const ProbeInput *input) {
     event.payload.input.buttons = input->buttons;
     event.payload.input.digital_pad_1 = (uint8_t)input->status_1;
     event.payload.input.digital_pad_2 = (uint8_t)input->status_2;
-    prepare.port_1_latched = (uint8_t)input->latch_1;
-    prepare.port_2_latched = (uint8_t)input->latch_2;
-    prepare.second_port_enabled = (uint8_t)input->port_mode;
-    prepare.mirror_extra_buttons = (uint8_t)input->mirror;
+    g_controller_port_1_latched = (uint8_t)input->latch_1;
+    g_controller_port_2_latched = (uint8_t)input->latch_2;
     game_context.blocked_12 = (uint8_t)input->blocked_12;
     game_context.blocked_2b = (uint8_t)input->blocked_2b;
     game_context.mode_6d = (uint8_t)input->mode_state;
     runtime_flags.buttons_2a2a = 0;
-    g_controller_second_port_mode = (uint8_t)input->port_mode;
-    g_controller_port_selection = (int16_t)input->selector;
+    runtime_flags.flash_byte_0052 = 0;
+    g_level_config = &runtime_flags;
+    g_controller_port_session.event_rows[0] = 0;
+    g_controller_port_session.event_rows[1] = 1;
+    g_controller_port_session.second_port_mode = (uint8_t)input->port_mode;
+    g_controller_port_session.port_selection = (int16_t)input->selector;
     g_controller_timeout_ticks = (uint8_t)input->timeout;
     g_controller_button_hold = (uint8_t)input->hold;
     g_controller_lifecycle_state = 9;
@@ -403,49 +412,37 @@ static ProbeOutput run_probe(const ProbeInput *input) {
     g_controller_pulse_tag_b = (int8_t)(uint8_t)input->tag_b;
     g_controller_prompt_tag = (int8_t)(uint8_t)input->prompt;
     g_controller_button_tag = (int8_t)(uint8_t)input->prompt;
-    runtime_flags.flash_byte_0052 = 0;
     ui_setup_callback = input->mode == 1 && (input->buttons & (1U << 8)) != 0
         && input->mirror == 0 && input->flash_enabled != 0 && input->interval_30 != 0
         && input->mode_state != 1 && input->mode_state != 3;
-    bitmap = input->bitmap;
+    g_controller_button_bitmap = input->bitmap;
     for (row = 0; row < 4; row++) {
-        rows[row] = (int32_t)row;
         for (bit = 0; bit < 16; bit++) {
-            pressed[row][bit] = (row + bit) % 3 == 0 ? 0 : 0x100U + row * 32U + bit;
-            released[row][bit] = (row + 2U * bit) % 4 == 0 ? 0 : 0x200U + row * 32U + bit;
+            g_controller_pressed_events[row][bit] = (row + bit) % 3 == 0 ? 0 : 0x100U + row * 32U + bit;
+            g_controller_released_events[row][bit] =
+                (row + 2U * bit) % 4 == 0 ? 0 : 0x200U + row * 32U + bit;
         }
     }
-    rows[2] = g_controller_second_port_mode;
-    route.buttons = EMPTY_VALUE;
     output.secondary = EMPTY_VALUE;
     output.prompt_call_tag = EMPTY_VALUE;
     output.color_call_tag = EMPTY_VALUE;
     output.color_value = EMPTY_VALUE;
     ui_tag_index = 0;
-    dispatch.bitmap = &bitmap;
-    dispatch.selector = &g_controller_port_selection;
-    dispatch.rows = rows;
-    dispatch.pressed_events = pressed;
-    dispatch.released_events = released;
-    dispatch.emit = emit_event;
-    dispatch.context = 0;
-    output.outcome = (uint32_t)controller_grounded_input_path(
-        &event, &prepare, &route, &dispatch, &cycle_entry
-    );
+    ui_prompt_index = 0;
+    ui_color_index = 0;
+    func_80023E94(&event);
     output.buttons = event.payload.input.buttons;
-    output.selected = route.buttons;
-    output.mode = route.mode;
-    output.latch_1 = prepare.port_1_latched;
-    output.latch_2 = prepare.port_2_latched;
-    output.port_mode = g_controller_second_port_mode;
-    output.selector = (uint16_t)g_controller_port_selection;
+    output.latch_1 = g_controller_port_1_latched;
+    output.latch_2 = g_controller_port_2_latched;
+    output.port_mode = g_controller_port_session.second_port_mode;
+    output.selector = (uint16_t)g_controller_port_session.port_selection;
     output.timeout = g_controller_timeout_ticks;
     output.hold = g_controller_button_hold;
-    output.bitmap = bitmap;
-    output.row_1 = (uint32_t)rows[1];
-    output.pressed_2_4 = pressed[2][4];
-    output.released_2_5 = released[2][5];
-    output.lifecycle = g_controller_lifecycle_state;
+    output.bitmap = g_controller_button_bitmap;
+    output.row_1 = (uint32_t)g_controller_port_session.event_rows[1];
+    output.pressed_2_4 = g_controller_pressed_events[2][4];
+    output.released_2_5 = g_controller_released_events[2][5];
+    output.lifecycle = (uint32_t)g_controller_lifecycle_state;
     output.mode_state = game_context.mode_6d;
     output.pulse_enabled = g_controller_pulse_enabled;
     output.pulse_value = g_controller_pulse_value;
@@ -468,28 +465,45 @@ static void self_test(void) {
     input.status_1 = 1;
     input.mode = 2;
     result = run_probe(&input);
-    assert(result.outcome == 2 && result.selected == (1U << 13));
-    assert(result.bitmap == (1U << 13) && result.event_count == 1);
+    assert(result.latch_1 == 1 && result.secondary == EMPTY_VALUE);
+    assert(result.bitmap == (1U << 13) && result.event_count == 1 && result.events[0] == 13);
+    assert(result.snapshots[0] == (1U << 13));
     input.timeout = 1;
     result = run_probe(&input);
-    assert(result.outcome == 1 && result.timeout == 0 && result.bitmap == 0);
+    assert(result.timeout == 0 && result.bitmap == 0 && result.event_count == 0);
     input.timeout = 0;
+    input.port_mode = 1;
+    input.buttons = (1U << 16) | 1U;
+    result = run_probe(&input);
+    assert(result.secondary == 1 && result.bitmap == 1 && result.event_count == 0);
+    input.selector = 1;
+    result = run_probe(&input);
+    assert(result.secondary == 1 && result.bitmap == 1 && result.event_count == 1);
+    input.port_mode = 0;
+    input.selector = 0;
+    input.buttons = 1U << 13;
     input.mode = 1;
     result = run_probe(&input);
-    assert(result.outcome == CONTROLLER_GROUNDED_INPUT_MODE_ONE_EXIT);
-    assert(result.selected == (1U << 13) && result.bitmap == 0 && result.event_count == 0);
+    assert(result.bitmap == 0 && result.event_count == 0 && result.tail_call_count == 0);
     input.buttons = 0;
     result = run_probe(&input);
-    assert(result.outcome == CONTROLLER_GROUNDED_INPUT_MODE_ONE_EXIT);
+    assert(result.event_count == 0 && result.tail_call_count == 0);
     input.mode_state = 2;
+    input.bitmap = 1U << 1;
     result = run_probe(&input);
-    assert(result.outcome == CONTROLLER_GROUNDED_INPUT_DISPATCHED);
+    assert(result.bitmap == 0 && result.event_count == 1 && result.events[0] == 0x01);
+    input.mode_state = 1;
+    input.bitmap = 0;
+    input.prompt = 0x12;
+    result = run_probe(&input);
+    assert(result.mode_state == 2 && result.tail_call_count == 2);
+    assert(result.prompt == (0x12U ^ 0x55U) && result.prompt_call_tag == (0x12U ^ 0x55U));
+    input.prompt = 0;
     input.mode_state = 0;
     input.buttons = 1U << 8;
     input.interval_30 = 1;
     input.flash_enabled = 1;
     result = run_probe(&input);
-    assert(result.outcome == CONTROLLER_GROUNDED_INPUT_MODE_ONE_EXIT);
     assert(result.pulse_enabled == 1 && result.pulse_value == 128);
     assert(result.ui_call_count == 13 && result.flags_flash_value == 255);
 
@@ -499,28 +513,37 @@ static void self_test(void) {
     input.pulse_selection = 1;
     input.mode_state = 0;
     result = run_probe(&input);
-    assert(result.outcome == CONTROLLER_GROUNDED_INPUT_MODE_ONE_EXIT);
     assert(result.lifecycle == 1 && result.event_count == 1 && result.events[0] == 1);
 
     input.pulse_selection = 0;
     result = run_probe(&input);
-    assert(result.outcome == CONTROLLER_GROUNDED_INPUT_MODE_ONE_EXIT);
     assert(result.pulse_enabled == 0 && result.timeout == 20);
     assert(result.event_count == 0 && result.ui_call_count == 10);
 
     input.mode_state = 2;
     input.pulse_selection = 1;
     result = run_probe(&input);
-    assert(result.outcome == CONTROLLER_GROUNDED_INPUT_MODE_ONE_EXIT);
     assert(result.mode_state == 2 && result.lifecycle == 3);
     assert(result.event_count == 2 && result.events[0] == 5 && result.events[1] == 1);
 
     input.pulse_selection = 0;
     result = run_probe(&input);
-    assert(result.outcome == CONTROLLER_GROUNDED_INPUT_MODE_ONE_EXIT);
     assert(result.mode_state == 0 && result.lifecycle == 2 && result.timeout == 20);
     assert(result.event_count == 2 && result.events[0] == 5 && result.events[1] == 1);
     assert(result.pulse_enabled == 0 && result.ui_call_count == 10);
+
+    for (input.mutations = 16384U; input.mutations <= 32768U; input.mutations <<= 1) {
+        for (input.pulse_selection = 0; input.pulse_selection < 2; ++input.pulse_selection) {
+            result = run_probe(&input);
+            assert(result.pulse_selection == !input.pulse_selection);
+            assert(result.event_count == 2 && result.events[0] == 5 && result.events[1] == 1);
+            if (input.pulse_selection) {
+                assert(result.lifecycle == 3 && result.mode_state == 2 && result.ui_call_count == 0);
+            } else {
+                assert(result.lifecycle == 2 && result.mode_state == 0 && result.ui_call_count == 10);
+            }
+        }
+    }
 
     memset(&input, 0, sizeof(input));
     input.buttons = 1U << 11;
@@ -530,7 +553,7 @@ static void self_test(void) {
     input.ready = 1;
     input.mutations = 4096U | 8192U;
     result = run_probe(&input);
-    assert(result.outcome == CONTROLLER_GROUNDED_INPUT_GATED);
+    assert(result.hold == 0 && result.event_count == 0);
     assert(result.gate_interval_calls == 1 && result.ready_calls == 1 && result.action_calls == 1);
     assert(result.flash_enabled == 0x81);
 }

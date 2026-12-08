@@ -1,5 +1,5 @@
 #include "secondary_controller_confirm.h"
-#include "controller_bitmap_gate.h"
+#include "controller_context.h"
 #include "secondary_controller_helpers.h"
 #include "sequence_queries.h"
 

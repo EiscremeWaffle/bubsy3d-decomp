@@ -12,8 +12,8 @@ Keep three claims separate:
 
 Only the exact allowlist in `config/base-matches.json` contributes exact code credit. `tools/progress.py` rejects missing symbols, wrong sizes, wrong bytes, unexpected data totals, and full fuzzy scores that have not been promoted. Do not edit report measures by hand.
 
-The validated report maps 3,089,916 code bytes and credits 89,744 exact code
-bytes across 419 functions (2.904416%) and 196 exact data bytes. New exact
+The validated report maps 3,090,116 code bytes and credits 114,120 exact code
+bytes across 429 functions (3.693065%) and 196 exact data bytes. New exact
 coverage includes readable-C grounded helpers
 and the 532-byte `func_80023A84` resource setup and 508-byte `func_80023C98`
 transform reset and queued-object scans, the 328-byte `func_8006BB84` timing
@@ -102,6 +102,8 @@ The native C harness is separate from Python tests. CI's compile command is in `
 - For hand-authored inline assembly, put `.set noreorder` around explicitly ordered branches/calls. Restore `.set reorder` before a compiler-generated return if its final nop is required.
 - Relocatable object bytes alone are not enough for calls and local jumps. The matching tool links at the symbol's real address, resolves only explicit `func_XXXXXXXX` helpers and configured globals, then compares bytes.
 - A source with compiler-generated read-only data can declare `rodata: {"start": "0x800139A8", "size": 132}` in its matching profile. The linker places that section at the original address; the build checks its exact bounds and records its hash, and the progress builder independently compares all its bytes with the verified executable. A matching switch instruction sequence alone is not enough.
+- With `-G8`, GCC emits initializers of 8 bytes or less to `.sdata` and references them through an absolute `la`. Declare them like read-only data, for example `sdata: {"start": "0x800BE028", "size": 5}`. Clang's assembler treats a bare `.section .sdata` as non-allocated, so `lld` would place it at address zero; `tools/gcc_match.allocate_small_data_sections` marks it allocatable before linking. The progress builder compares its bytes like `.rodata`.
+- Struct and array initializers call `memcpy` through the BIOS A0 trampoline at `0x80082EAC` (`li t2,0xA0; jr t2; li t1,0x2A`). The Unicorn fixture has no BIOS, so original-code tests that reach it must hook `0xA0` and implement function `0x2A`, as `tests/test_original_camera_probe_search.py` does. Without the hook, execution falls through zeroed memory into unrelated code, leaving the destination uninitialized.
 - A prior report omitted exact data because unused helper readonly tables were pulled into the Clang bundle. Keep completed GCC-only sources out of fuzzy Clang includes; preserve independent data-symbol byte checks instead of patching report totals.
 
 ## Current Work Queue
@@ -187,7 +189,7 @@ copies, the dot product, scalar multiply, queue processor, sequence
 notification backend, and GTE composition routines.
 Instruction-free matches may require register constraints,
 symbol aliases, or empty compiler barriers, so they are not all unconstrained
-ISO C. The configured exact total is 89,744 bytes across 419 matches. The plain-C
+ISO C. The configured exact total is 114,120 bytes across 429 matches. The plain-C
 grounded rotation helpers `func_800547C8`, `func_80054978`, `func_800549E8`,
 and `func_800542A4`, plus column scaling `func_8005541C`, together with shared
 movement initialization `func_8002611C`, setup `func_80025FFC`, and allocation

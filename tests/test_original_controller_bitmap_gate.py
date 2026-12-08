@@ -5,28 +5,36 @@ import unittest
 
 from heading_native_probe import run_native_probe
 import test_original_controller_route as controller_route
-from test_original_controller_route import GP, HAS_UNICORN, ORIGINAL, STACK, physical
+from test_original_controller_route import (
+    BITMAP_STATE, GP, HAS_UNICORN, MAPPING_ROW, ORIGINAL, ROW_SELECTOR, STACK, physical,
+)
 
 if HAS_UNICORN:
     from unicorn import UC_HOOK_CODE
     from unicorn.mips_const import (
         UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3,
-        UC_MIPS_REG_PC, UC_MIPS_REG_RA, UC_MIPS_REG_S2, UC_MIPS_REG_S3,
-        UC_MIPS_REG_SP, UC_MIPS_REG_V0,
+        UC_MIPS_REG_PC, UC_MIPS_REG_RA, UC_MIPS_REG_SP, UC_MIPS_REG_V0,
     )
 
 
 INPUT = struct.Struct("<20I")
 OUTPUT = struct.Struct("<26I")
+EVENT = 0x801E5000
 CONTEXT = 0x801E4000
 REFRESHED = 0x801E4100
 FLAGS = 0x801E0000
 FLAGS_POINTER = 0x800BE698
+SECOND_PORT = 0x801D5F7C
+PULSE_ENABLED = GP + 0x1A3
+PORT_1_LATCH = GP + 0x1A7
 HOLD = GP + 0x1A6
 TIMEOUT = GP + 0x1A2
 ACTION = GP + 0x1A4
 LIFECYCLE = 0x801D5FB4
 CURSOR = 0x800BDF20
+PRESSED = 0x8009EEF0
+RELEASED = 0x8009EFF0
+BITMAP_SEED = 0xA5A5A5A5
 EMPTY_VALUE = 0xFFFFFFFF
 
 
@@ -45,9 +53,10 @@ class OriginalControllerBitmapGateTests(unittest.TestCase):
     def test_pre_bitmap_gates_against_original(self):
         generator = random.Random(0x24840)
         cases = []
+        # Mode one never reaches this gate from the callback entry, so it is not sampled.
         for buttons, hold, flags, first, second, mode, timeout in itertools.product(
             (0, 0x100, 0x110, 0x800, 0x8800, 0x8900, 0xFFFF, 0x8000, 0x10),
-            (0, 1, 60, 61, 254, 255), (0, 4, 8, 12), (0, 1), (0, 1), (0, 1), (0, 1),
+            (0, 1, 60, 61, 254, 255), (0, 4, 8, 12), (0, 1), (0, 1), (0, 2), (0, 1),
         ):
             cases.append((
                 buttons, mode, 0, 0, 0, 4, 4, flags, hold, timeout,
@@ -55,11 +64,11 @@ class OriginalControllerBitmapGateTests(unittest.TestCase):
             ))
         cases.append((
             0x8800, 2, 0, 0, 0, 4, 4, 4, 0, 0,
-            7, 9, 1, 0, 0, 8, 1, 128, 255, 0x12345678,
+            7, 9, 1, 0, 0, 8, 1, 0, 255, 0x12345678,
         ))
         cases.extend(
             (
-                generator.getrandbits(16), generator.randrange(4),
+                generator.getrandbits(16), generator.choice((0, 2, 3, 255)),
                 generator.choice((0, 0, 0, 1, 2)), generator.choice((0, 0, 0, 1, 2)),
                 generator.choice((0, 0, 1, 2)), generator.choice((0, 1, 4, 255)),
                 generator.choice((0, 1, 4, 255)), generator.choice((0, 4, 8, 12, 255)),
@@ -69,12 +78,13 @@ class OriginalControllerBitmapGateTests(unittest.TestCase):
                 generator.choice((0, 1, 2, 255, 256, 257)),
                 generator.choice((0, 1, 2, 0x101, 0xFFFFFFFF)),
                 generator.randrange(16), generator.choice((0, 1, 2, 0x100, 0x101, 0xFFFFFFFF)),
-                generator.randrange(512), generator.randrange(256), generator.getrandbits(32),
+                generator.randrange(512) & ~128, generator.randrange(256), generator.getrandbits(32),
             )
             for _ in range(6000)
         )
         native_outputs = run_native_probe(
-            self, ["src/game/controller_bitmap_gate.c", "src/game/func_80056678.c",
+            self, ["src/game/func_80023E94.c", "src/game/func_80056678.c",
+                   "src/game/func_8005668C.c", "src/game/func_800566E8.c",
                    "tests/test_controller_bitmap_gate.c"],
             cases, INPUT, OUTPUT,
         )
@@ -94,9 +104,22 @@ class OriginalControllerBitmapGateTests(unittest.TestCase):
             uc.mem_write(physical(address), bytes((value & 0xFF,)))
 
         def intercept(uc, address, size, data):
-            if address in (0x80024A70, 0x80024BD4):
+            if address == 0x80024BD4:
                 current["stop"] = address
                 uc.emu_stop()
+                return
+            if address in (0x8003AA1C, 0x8001BCE4, 0x8001AE88, 0x8001BCF0) and (
+                address != 0x8003AA1C or not current["context_fetched"]
+            ):
+                if address == 0x8003AA1C:
+                    current["context_fetched"] = True
+                    write_word(uc, uc.reg_read(UC_MIPS_REG_A0), CONTEXT)
+                    uc.reg_write(UC_MIPS_REG_V0, 1)
+                elif address == 0x8001AE88:
+                    write_word(uc, uc.reg_read(UC_MIPS_REG_A0), 0)
+                else:
+                    uc.reg_write(UC_MIPS_REG_V0, current["mode"] if address == 0x8001BCE4 else 0)
+                uc.reg_write(UC_MIPS_REG_PC, uc.reg_read(UC_MIPS_REG_RA))
                 return
             call = {
                 0x80047050: 1, 0x8001B558: 2, 0x80023A30: 3, 0x8001A280: 4,
@@ -132,9 +155,8 @@ class OriginalControllerBitmapGateTests(unittest.TestCase):
                 uc.reg_write(UC_MIPS_REG_V0, result & 0xFF)
             elif call == 4:
                 self.assertEqual(a0, CURSOR)
-                if not mutations & 128:
-                    for index in range(4):
-                        write_word(uc, a1 + 4 * index, current["entry_seed"] + index)
+                for index in range(4):
+                    write_word(uc, a1 + 4 * index, current["entry_seed"] + index)
                 if mutations & 8:
                     write_word(uc, CURSOR, read_word(uc, CURSOR) ^ 0x23)
                 uc.reg_write(UC_MIPS_REG_V0, current["cycle_result"])
@@ -158,6 +180,7 @@ class OriginalControllerBitmapGateTests(unittest.TestCase):
             uc.reg_write(UC_MIPS_REG_PC, uc.reg_read(UC_MIPS_REG_RA))
 
         cpu.hook_add(UC_HOOK_CODE, intercept)
+        reached_loop = {False: 0, True: 0}
         for index, (entry, native) in enumerate(zip(cases, native_outputs)):
             (buttons, mode, blocked_12, blocked_2b, blocked_29, toggle, refreshed_toggle,
              flags, hold, timeout, action, lifecycle, first, second, cycle_result, cursor,
@@ -166,14 +189,23 @@ class OriginalControllerBitmapGateTests(unittest.TestCase):
                 intervals=(first, second), cycle_result=cycle_result, ready=ready,
                 mutations=mutations, replacement_hold=replacement_hold, entry_seed=entry_seed,
                 calls=[], interval_calls=0, entry_words=[EMPTY_VALUE] * 4, stop=None,
+                mode=mode & 0xFF, context_fetched=False,
             )
             stack = STACK - 0x120
             cpu.mem_write(physical(stack), bytes(0x120))
-            cpu.mem_write(physical(CONTEXT), bytes(0x30))
-            cpu.mem_write(physical(REFRESHED), bytes(0x30))
-            write_word(cpu, stack + 0x28, CONTEXT)
-            for word in range(4):
-                write_word(cpu, stack + 0x40 + 4 * word, entry_seed ^ 0xA5A50000 ^ word)
+            cpu.mem_write(physical(EVENT), bytes(28))
+            cpu.mem_write(physical(CONTEXT), bytes(0x70))
+            cpu.mem_write(physical(REFRESHED), bytes(0x70))
+            write_word(cpu, EVENT + 0x0C, buttons)
+            write_byte(cpu, EVENT + 0x10, 1)
+            write_byte(cpu, PORT_1_LATCH, 1)
+            write_byte(cpu, PULSE_ENABLED, 0)
+            write_byte(cpu, SECOND_PORT, 0)
+            cpu.mem_write(physical(MAPPING_ROW), struct.pack("<2i", 0, 0))
+            cpu.mem_write(physical(ROW_SELECTOR), struct.pack("<H", 0))
+            cpu.mem_write(physical(PRESSED), bytes(64))
+            cpu.mem_write(physical(RELEASED), bytes(64))
+            write_word(cpu, BITMAP_STATE, BITMAP_SEED)
             write_byte(cpu, CONTEXT + 0x12, blocked_12)
             write_byte(cpu, CONTEXT + 0x2B, blocked_2b)
             write_byte(cpu, CONTEXT + 0x29, blocked_29)
@@ -186,20 +218,22 @@ class OriginalControllerBitmapGateTests(unittest.TestCase):
             write_byte(cpu, ACTION, action)
             write_word(cpu, LIFECYCLE, lifecycle)
             write_word(cpu, CURSOR, cursor)
-            cpu.reg_write(UC_MIPS_REG_SP, stack)
-            cpu.reg_write(UC_MIPS_REG_S2, mode & 0xFF)
-            cpu.reg_write(UC_MIPS_REG_S3, buttons)
-            cpu.emu_start(0x80024840, 0, count=5000)
-            self.assertIn(current["stop"], (0x80024A70, 0x80024BD4), f"case {index}: {entry}")
+            cpu.reg_write(UC_MIPS_REG_SP, STACK)
+            cpu.reg_write(UC_MIPS_REG_A0, EVENT)
+            cpu.emu_start(0x80023E94, 0, count=10000)
+            self.assertEqual(current["stop"], 0x80024BD4, f"case {index}: {entry}")
             calls = current["calls"] + [EMPTY_VALUE] * (10 - len(current["calls"]))
             original = (
-                int(current["stop"] == 0x80024A70), read_byte(cpu, CONTEXT + 0x29),
+                read_word(cpu, BITMAP_STATE), read_byte(cpu, CONTEXT + 0x29),
                 read_byte(cpu, CONTEXT + 0x13), read_byte(cpu, REFRESHED + 0x13),
                 read_byte(cpu, HOLD), read_byte(cpu, TIMEOUT), read_byte(cpu, ACTION),
                 read_word(cpu, LIFECYCLE), read_word(cpu, CURSOR), read_byte(cpu, FLAGS + 0x2A2A),
                 current["interval_calls"], *current["entry_words"], len(current["calls"]), *calls,
             )
             self.assertEqual(original, native, f"case {index}: {entry}")
+            reached_loop[original[0] != BITMAP_SEED] += 1
+        self.assertGreater(reached_loop[False], 100)
+        self.assertGreater(reached_loop[True], 100)
 
 
 if __name__ == "__main__":

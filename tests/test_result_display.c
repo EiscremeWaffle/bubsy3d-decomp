@@ -49,7 +49,7 @@ static void record_call(uint32_t id, uint32_t first, uint32_t second, uint32_t t
     output.arguments[at][2] = third;
 }
 
-void func_800486D0(void *context, int32_t first, int32_t second, int8_t *tag) {
+int32_t func_800486D0(const char *context, int16_t first, int16_t second, int8_t *tag) {
     assert(tag == &g_result_display_tag);
     record_call(1, (uint32_t)(uintptr_t)context, (uint32_t)first, (uint32_t)second);
     if (current.mutations & MUTATE_CREATE_TEXT) {
@@ -57,6 +57,7 @@ void func_800486D0(void *context, int32_t first, int32_t second, int8_t *tag) {
         g_result_display_phase = (uint8_t)current.replacement_phase;
         g_result_display_scale = (int32_t)current.replacement_scale;
     }
+    return 1;
 }
 
 int32_t func_800481D4(int32_t tag, int32_t first, int32_t second) {

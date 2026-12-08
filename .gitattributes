@@ -1,0 +1,2 @@
+# PSX GCC 2.6.3 requires LF for this source's macro continuations.
+src/game/func_80023E94.c text eol=lf

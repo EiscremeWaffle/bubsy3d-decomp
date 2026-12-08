@@ -13,12 +13,12 @@ if HAS_UNICORN:
     from unicorn import UC_HOOK_CODE
     from unicorn.mips_const import (
         UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3, UC_MIPS_REG_PC,
-        UC_MIPS_REG_RA, UC_MIPS_REG_S2, UC_MIPS_REG_S3, UC_MIPS_REG_SP, UC_MIPS_REG_V0,
+        UC_MIPS_REG_RA, UC_MIPS_REG_S2, UC_MIPS_REG_SP, UC_MIPS_REG_V0,
     )
 
 
 INPUT = struct.Struct("<30I")
-OUTPUT = struct.Struct("<88I")
+OUTPUT = struct.Struct("<85I")
 EVENT = 0x801E5000
 CONTEXT = 0x801E4000
 FLAGS = 0x801E0000
@@ -173,12 +173,17 @@ class OriginalControllerGroundedInputPathTests(unittest.TestCase):
             )
             for mutations, ready in itertools.product((4096, 8192, 12288), (0, 1))
         )
+        cases.extend(
+            (
+                1 << 6, 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+                0, mutations, 0, 2, 128, 1, selection, 0x80, 0xFF, 0, 1, 0, 0, 0,
+            )
+            for selection, mutations in itertools.product((0, 1), (16384, 32768))
+        )
         native_outputs = run_native_probe(
             self, [
-                "src/game/controller_input_prepare.c", "src/game/controller_input_route.c",
-                "src/game/controller_bitmap_gate.c", "src/game/controller_bitmap_dispatch.c",
-                "src/game/controller_mode_one_tail.c", "src/game/controller_grounded_input_path.c",
-                "src/game/func_80056678.c", "src/game/func_8005668C.c",
+                "src/game/func_80023E94.c", "src/game/func_80056678.c",
+                "src/game/func_8005668C.c", "src/game/func_800566E8.c",
                 "tests/test_controller_grounded_input_path.c",
             ],
             cases, INPUT, OUTPUT,
@@ -291,6 +296,8 @@ class OriginalControllerGroundedInputPathTests(unittest.TestCase):
                         data_a = read_word(uc, stack + 0x10)
                         data_b = read_word(uc, stack + 0x14)
                         self.assertEqual((read_word(uc, data_a), read_word(uc, data_b)), (0x200, 0x1E0))
+                        if mutations & 32768:
+                            write_byte(uc, PULSE_SELECTION, read_byte(uc, PULSE_SELECTION) ^ 1)
                     else:
                         self.assertEqual(a0, 1)
                         self.assertEqual(
@@ -375,6 +382,8 @@ class OriginalControllerGroundedInputPathTests(unittest.TestCase):
                 current["ui_calls"].append(10)
             elif call == 23:
                 current["resource_clear_calls"] += 1
+                if mutations & 16384:
+                    write_byte(uc, PULSE_SELECTION, read_byte(uc, PULSE_SELECTION) ^ 1)
                 uc.reg_write(UC_MIPS_REG_V0, 0)
             elif call == 24:
                 current["ready_calls"] += 1
@@ -492,7 +501,6 @@ class OriginalControllerGroundedInputPathTests(unittest.TestCase):
             cpu.reg_write(UC_MIPS_REG_SP, STACK)
             cpu.reg_write(UC_MIPS_REG_A0, EVENT)
             cpu.reg_write(UC_MIPS_REG_S2, EMPTY_VALUE)
-            cpu.reg_write(UC_MIPS_REG_S3, EMPTY_VALUE)
             cpu.emu_start(0x80023E94, 0, count=10000)
             self.assertTrue(current["stopped"], f"case {index}: {entry}")
             outcome = (
@@ -501,16 +509,12 @@ class OriginalControllerGroundedInputPathTests(unittest.TestCase):
                 else 4 if current["mode_one_button_branch"] else 1
             )
             outcomes[outcome] += 1
-            observed_mode = current["mode"]
-            if observed_mode is None:
-                observed_mode = cpu.reg_read(UC_MIPS_REG_S2) & 0xFF
             events = current["events"] + [EMPTY_VALUE] * (16 - len(current["events"]))
             snapshots = current["snapshots"] + [EMPTY_VALUE] * (16 - len(current["snapshots"]))
             tail_calls = current["tail_calls"] + [EMPTY_VALUE] * (3 - len(current["tail_calls"]))
             ui_calls = current["ui_calls"] + [EMPTY_VALUE] * (16 - len(current["ui_calls"]))
             original = (
-                outcome, read_word(cpu, EVENT + 0x0C), cpu.reg_read(UC_MIPS_REG_S3) & 0xFFFFFFFF,
-                observed_mode, read_byte(cpu, GP + 0x1A7), read_byte(cpu, GP + 0x1A8),
+                read_word(cpu, EVENT + 0x0C), read_byte(cpu, GP + 0x1A7), read_byte(cpu, GP + 0x1A8),
                 read_byte(cpu, SECOND_PORT), struct.unpack("<H", cpu.mem_read(physical(ROW_SELECTOR), 2))[0],
                 read_byte(cpu, TIMEOUT), read_byte(cpu, HOLD), read_word(cpu, BITMAP_STATE),
                 read_word(cpu, MAPPING_ROW + 4), read_word(cpu, PRESSED + (2 * 16 + 4) * 4),

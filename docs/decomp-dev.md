@@ -22,8 +22,8 @@ performed automatically by the setup tools.
 ## Current Discovered-Code Integration
 
 The report contains 44 object groups across all 22 executable images:
-`functions` and `fragments` for each module. The current map includes 3,089,676
-instruction bytes, with 10,565 bounded function candidates and 1,170 explicitly
+`functions` and `fragments` for each module. The current map includes 3,090,116
+instruction bytes, with 10,569 bounded function candidates and 1,167 explicitly
 labeled fragments.
 It is no longer startup-only, but it is still an incomplete static code-discovery
 baseline, not a whole-game code/data or original translation-unit map.
@@ -32,8 +32,8 @@ See the [current code map](code-map.md) for module coverage, discovery criteria,
 and remaining limitations. The [disc inventory](disc-map.md) is separate and
 does not supply a code-progress denominator.
 
-The validated report maps 3,089,916 instruction bytes and credits 89,744 exact
-code bytes across 419 functions (2.904416%), plus 196 exact data bytes.
+The validated report maps 3,090,116 instruction bytes and credits 114,120 exact
+code bytes across 429 functions (3.693065%), plus 196 exact data bytes.
 This includes the readable-C 532-byte `func_80023A84` resource setup and
 508-byte `func_80023C98` transform reset and queued-object scans, and the
 328-byte `func_8006BB84` timing helper and its 156-byte `func_8006BCCC` backend,
@@ -126,7 +126,7 @@ functions.
 This denominator is currently limited to identified executable data symbols.
 PS-X EXE headers provide a load address and payload size but no section map; all
 22 recorded headers also have zero memory-fill/BSS fields. The remaining
-12,729,076 loaded bytes are unclassified code-or-data, not a measured data total.
+12,728,636 loaded bytes are unclassified code-or-data, not a measured data total.
 The separate disc inventory records 621,466,361 bytes across 424 non-EXE files;
 those resource files are not part of objdiff's C-data metric.
 The validator rejects an unlisted fuzzy match and rejects a fuzzy candidate at

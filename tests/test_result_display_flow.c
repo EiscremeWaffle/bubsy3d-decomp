@@ -1,6 +1,7 @@
 #include "controller_callback_helpers.h"
 #include "controller_result.h"
 #include "result_display.h"
+#include "texture_font_slots.h"
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -27,12 +28,13 @@ void *func_80026648(void *argument0, void *argument1) {
     return &context;
 }
 
-void func_800486D0(void *text, int32_t first, int32_t second, int8_t *tag) {
+int32_t func_800486D0(const char *text, int16_t first, int16_t second, int8_t *tag) {
     assert(text == g_result_player_two_text && first == -1 && second == 0xF0);
     assert(tag == &g_result_display_tag && g_result_display_phase == 1 && g_result_display_scale == 0);
     *tag = -2;
     context.selection_14 = 0;
     ++font_creations;
+    return 1;
 }
 
 int32_t func_800481D4(int32_t tag, int32_t first, int32_t second) {

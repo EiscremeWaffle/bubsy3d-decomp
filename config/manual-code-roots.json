@@ -275,6 +275,11 @@
         "address": "0x8002B138",
         "symbol": "level_reload_player_model",
         "evidence": "MIPS stack-frame prologue and matching epilogue at 0x8002B54C; calls model selector at 0x8002B1A4; source assertion references ../f/level.c line 0x809"
+      },
+      {
+        "address": "0x8003087C",
+        "symbol": "func_8003087C",
+        "evidence": "52-byte helper called at 0x8003C038 immediately before the grounded movement setup call; writes its byte argument to 0x800BE021 (gp+0x2C5) and returns at 0x800308A8 with delay slot at 0x800308AC."
       }
     ]
   },
@@ -291,6 +296,14 @@
       {
         "address": "0x8007733C",
         "evidence": "Unreachable signed-conversion branch arm within the directly called GTE point-transform body at 0x80077298..0x800773F8."
+      },
+      {
+        "address": "0x8002ED84",
+        "evidence": "Disabled target-height block inside the directly called movement setup body at 0x8002EB70..0x80030500. The unconditional jump at 0x8002ED7C skips it, and readable C reproduces it as a constant-false block that -O0 still emits."
+      },
+      {
+        "address": "0x8002EDEC",
+        "evidence": "Disabled byte clear of the movement setup's fast-horizontal argument at fp+0x19, nested inside the target-height block at 0x8002ED84 and skipped by the unconditional jump at 0x8002EDE4."
       }
     ]
   }

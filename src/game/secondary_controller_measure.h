@@ -1,7 +1,7 @@
 #ifndef BUBSY3D_SECONDARY_CONTROLLER_MEASURE_H
 #define BUBSY3D_SECONDARY_CONTROLLER_MEASURE_H
 
-#include "controller_bitmap_gate.h"
+#include "controller_context.h"
 #include <stdint.h>
 
 typedef struct SecondaryControllerMeasure {

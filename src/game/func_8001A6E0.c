@@ -4,7 +4,6 @@
 #include "texture_font_slots.h"
 
 extern void func_8004E8E0(void);
-extern void func_800486D0(void *context, int32_t first, int32_t second, int8_t *channel);
 
 void func_8001A6E0(void) {
     uint32_t buttons;

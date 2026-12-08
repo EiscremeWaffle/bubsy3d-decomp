@@ -102,13 +102,14 @@ void func_8002C9D4(int32_t value) {
     record_call(7);
 }
 
-void func_800486D0(const char *text, int32_t width, int32_t height, void *output) {
+int32_t func_800486D0(const char *text, int16_t width, int16_t height, int8_t *output) {
     assert(text == g_unknown_8001211C);
     assert(width == 0xC8 && height == 0xF0);
     assert(output == &g_resource_output_800BE478);
     record_call(8);
-    *(int8_t *)output = 9;
+    *output = 9;
     g_unknown_800BE478 = 9;
+    return 1;
 }
 
 int32_t func_800481D4(int32_t tag, int32_t width, int32_t height) {

@@ -9,7 +9,6 @@ extern void func_8002DDFC(void);
 extern void func_80028E50(void);
 extern void func_8005FBE4(void);
 extern void func_8002C9D4(int32_t value);
-extern void func_800486D0(const char *text, int32_t width, int32_t height, void *output);
 extern void func_8002BCD4(void);
 extern void func_8002BAD4(int32_t index);
 extern void func_8002D778(void);

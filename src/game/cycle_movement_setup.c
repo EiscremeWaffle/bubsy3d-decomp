@@ -59,10 +59,12 @@ void cycle_movement_setup_with_target(
         );
     }
     if (target != 0) {
-        func_80054B20(g_unknown_800BE528, 0, saved_target.values);
+        /* A component callback may still hold the pre-override snapshot. */
+        GroundedTransformVector restored_target;
+        func_80054B20(g_unknown_800BE528, 0, restored_target.values);
         for (i = 0; i < 3; i++) {
             g_unknown_80186148[i] = (uint32_t)movement_step(
-                (uint32_t)target->values[i], (uint32_t)saved_target.values[i], duration
+                (uint32_t)target->values[i], (uint32_t)restored_target.values[i], duration
             );
         }
     } else {

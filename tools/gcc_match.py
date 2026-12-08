@@ -23,41 +23,52 @@ def aspsx_version(source_spec):
     return version
 
 
-def rodata_layout(source_spec):
-    """Validate an optional original address and size for compiler-generated read-only data."""
-    rodata = source_spec.get("rodata")
-    if rodata is None:
+DATA_SECTIONS = {
+    "rodata": (".rodata", "read-only data", "*(.rodata) *(.rdata)"),
+    "sdata": (".sdata", "small initialized data", "*(.sdata)"),
+}
+
+
+def data_layout(source_spec, key):
+    """Validate an optional original address and size for compiler-generated data in one section."""
+    _, description, _ = DATA_SECTIONS[key]
+    layout = source_spec.get(key)
+    if layout is None:
         return None
     if (
-        not isinstance(rodata, dict) or set(rodata) != {"start", "size"}
-        or not isinstance(rodata["start"], str)
-        or re.fullmatch(r"0x[0-9A-Fa-f]{8}", rodata["start"]) is None
-        or type(rodata["size"]) is not int or rodata["size"] <= 0
+        not isinstance(layout, dict) or set(layout) != {"start", "size"}
+        or not isinstance(layout["start"], str)
+        or re.fullmatch(r"0x[0-9A-Fa-f]{8}", layout["start"]) is None
+        or type(layout["size"]) is not int or layout["size"] <= 0
     ):
-        raise ValueError("Invalid read-only data layout in matching source")
-    address = int(rodata["start"], 16)
-    if address < 0x80000000 or address % 4 or address + rodata["size"] > 0x100000000:
-        raise ValueError("Invalid read-only data bounds in matching source")
-    return address, rodata["size"]
+        raise ValueError(f"Invalid {description} layout in matching source")
+    address = int(layout["start"], 16)
+    if address < 0x80000000 or address % 4 or address + layout["size"] > 0x100000000:
+        raise ValueError(f"Invalid {description} bounds in matching source")
+    return address, layout["size"]
 
 
-def compiled_rodata_bytes(elf, source_spec):
-    layout = rodata_layout(source_spec)
+def compiled_data_bytes(elf, source_spec, key):
+    layout = data_layout(source_spec, key)
     if layout is None:
         return b""
-    section = elf.get_section_by_name(".rodata")
+    name, description, _ = DATA_SECTIONS[key]
+    section = elf.get_section_by_name(name)
     if section is None or (section["sh_addr"], section["sh_size"]) != layout:
-        raise ValueError("Compiled read-only data differs from its mapped bounds")
+        raise ValueError(f"Compiled {description} differs from its mapped bounds")
     return section.data()
 
 
 def matching_linker_script(text_address, source_spec):
     sections = [(text_address, f".text 0x{text_address:X} : SUBALIGN(4) {{ *(.text) }}")]
-    layout = rodata_layout(source_spec)
-    if layout is not None:
-        sections.append((layout[0], f".rodata 0x{layout[0]:X} : SUBALIGN(4) {{ *(.rodata) *(.rdata) }}"))
+    placed = False
+    for key, (name, _, inputs) in DATA_SECTIONS.items():
+        layout = data_layout(source_spec, key)
+        if layout is not None:
+            sections.append((layout[0], f"{name} 0x{layout[0]:X} : SUBALIGN(4) {{ {inputs} }}"))
+            placed = True
     script = " ".join(section for _, section in sorted(sections))
-    if layout is not None:
+    if placed:
         # Orphan read-only metadata at address zero would create a multi-GB segment gap.
         script += " .MIPS.abiflags : { *(.MIPS.abiflags) } .reginfo : { *(.reginfo) }"
     return "SECTIONS { " + script + " }\n"
@@ -87,6 +98,28 @@ def small_data_layout(source_spec):
 def small_data_declarations(symbols):
     # Maspsx only gp-relativizes symbols it saw in .sdata; these lines are stripped after conversion.
     return ["\t.sdata", *(f"\t.size\t{name},1" for name in symbols)]
+
+
+def local_small_data_labels(assembly):
+    """Return compiler-local constants that GCC placed in .sdata, such as short string literals."""
+    labels = []
+    in_sdata = False
+    for line in assembly.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("."):
+            directive = stripped.split()[0]
+            if directive in {".sdata", ".rdata", ".data", ".text", ".bss", ".sbss", ".section"}:
+                in_sdata = directive == ".sdata"
+            continue
+        label = re.fullmatch(r"(\$LC\d+):", stripped)
+        if in_sdata and label is not None:
+            labels.append(label.group(1))
+    return labels
+
+
+def allocate_small_data_sections(assembly):
+    """Give MASPSX's bare .sdata directives the allocatable flags GNU as implies for MIPS."""
+    return re.sub(r"(?m)^(\s*)\.section\s+\.sdata\s*$", r'\1.section .sdata,"aw",@progbits', assembly)
 
 
 def run_tool(command, input_text=""):
@@ -224,7 +257,8 @@ def build_gcc_symbol(source_spec, symbol_spec, directory, zig):
     maspsx_flags = source_spec.get("maspsx_flags", [])
     if not isinstance(maspsx_flags, list) or not set(maspsx_flags) <= MASPSX_OPTIONAL_FLAGS:
         raise ValueError("Unsupported MASPSX flags in matching source")
-    rodata_layout(source_spec)
+    for key in DATA_SECTIONS:
+        data_layout(source_spec, key)
     directory.mkdir(parents=True, exist_ok=True)
     gcc_directory, maspsx_directory = fetch_matching_tools(source_spec["compiler"])
     name = symbol_spec["name"]
@@ -252,7 +286,9 @@ def build_gcc_symbol(source_spec, symbol_spec, directory, zig):
     maspsx_input = compiler_assembly
     gp_flags = []
     if small_data is not None:
-        declarations = small_data_declarations(small_data[1])
+        # Short literals live in this TU's .sdata; ASPSX addresses them gp-relative like extern small data.
+        gp_symbols = [*small_data[1], *local_small_data_labels(compiler_assembly)]
+        declarations = small_data_declarations(gp_symbols)
         maspsx_input = "\n".join(declarations) + "\n" + compiler_assembly
         gp_flags = ["-G8"]
     converted = run_tool([
@@ -263,11 +299,12 @@ def build_gcc_symbol(source_spec, symbol_spec, directory, zig):
         lines = converted.split("\n")
         file_index = next((index for index, line in enumerate(lines) if line.startswith(".file")), None)
         prefix = [line.strip() for line in lines[:file_index or 0] if line.strip()]
-        expected = [".section .sdata", *(f".size\t{name},1" for name in small_data[1])]
+        expected = [".section .sdata", *(f".size\t{name},1" for name in gp_symbols)]
         if file_index is None or prefix != expected:
             raise ValueError("MASPSX did not preserve the small-data declarations")
         converted = "\n".join(lines[file_index:])
     converted = normalize_double_immediates(converted, compiler_assembly)
+    converted = allocate_small_data_sections(converted)
     converted_assembly = directory / f"{name}.maspsx.s"
     converted_assembly.write_text(normalize_delay_slots(converted, compiler_assembly), encoding="ascii")
     object_path = directory / f"{name}.o"
@@ -302,7 +339,7 @@ def build_gcc_symbol(source_spec, symbol_spec, directory, zig):
     if linked_symbol["st_value"] != address:
         raise ValueError(f"GCC handler {name} linked at the wrong address")
     code = compiled_symbol_bytes(linked, name, "STT_FUNC")
-    rodata = compiled_rodata_bytes(linked, source_spec)
+    data = {key: compiled_data_bytes(linked, source_spec, key) for key in DATA_SECTIONS}
     expected_size = int(symbol_spec["end"], 16) - address
     if len(code) != expected_size or len(code) != symbol_spec["size"]:
         raise ValueError(f"GCC handler {name} has the wrong byte size")
@@ -312,7 +349,10 @@ def build_gcc_symbol(source_spec, symbol_spec, directory, zig):
         "compiler": source_spec["compiler"], "flags": source_spec["flags"],
         **({"maspsx_flags": maspsx_flags} if maspsx_flags else {}),
         **({"small_data": source_spec["small_data"]} if small_data is not None else {}),
-        **({"rodata": {**source_spec["rodata"], "compiled_sha256": hashlib.sha256(rodata).hexdigest()}} if rodata else {}),
+        **{
+            key: {**source_spec[key], "compiled_sha256": hashlib.sha256(value).hexdigest()}
+            for key, value in data.items() if value
+        },
         "globals": source_spec.get("globals", {}),
         "gcc_archive_sha256": GCC_COMPILERS[source_spec["compiler"]][1], "maspsx_archive_sha256": MASPSX_HASH,
         "linker": linker_version, "compiled_sha256": hashlib.sha256(code).hexdigest(),

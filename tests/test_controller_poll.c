@@ -18,7 +18,7 @@ uint32_t g_input_stream_index;
 int32_t g_input_stream_words[4];
 uint8_t g_input_effect_active;
 int8_t g_input_effect_channel;
-uint8_t g_input_effect_context[1];
+char g_input_effect_context[1];
 
 GameTransitionEventRecord g_transition_event_records[100];
 int32_t g_transition_event_count;
@@ -71,13 +71,14 @@ int32_t func_8001C6BC(int32_t first, int32_t second, int32_t third) {
     return 0;
 }
 
-void func_800486D0(void *context, int32_t first, int32_t second, int8_t *channel) {
+int32_t func_800486D0(const char *context, int16_t first, int16_t second, int8_t *channel) {
     assert(context == g_input_effect_context && first == 0x23 && second == 0x1A9);
     assert(channel == &g_input_effect_channel && g_input_effect_active == 1);
     record_call(CALL_EFFECT_START);
     if (mutate_channel) {
         *channel = -9;
     }
+    return 1;
 }
 
 int32_t func_800481D4(int32_t channel, int32_t first, int32_t second) {

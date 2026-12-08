@@ -52,7 +52,7 @@ int32_t func_8004EE60(uint32_t camera, uint8_t *rotation) {
     return -1;
 }
 #ifndef REAL_CAMERA
-int32_t func_8004ED78(uint32_t camera, const uint8_t *rotation) {
+int32_t func_8004ED78(uint32_t camera, const uint8_t rotation[3]) {
     uint8_t *mutable_rotation = (uint8_t *)rotation;
     unsigned index;
     assert(camera < 2);

@@ -19,7 +19,7 @@ extern int32_t g_input_stream_words[];
 extern int32_t g_input_stream_sample;
 extern uint8_t g_input_effect_active;
 extern int8_t g_input_effect_channel;
-extern uint8_t g_input_effect_context[];
+extern char g_input_effect_context[];
 extern int32_t g_unknown_800BE400;
 
 void func_8001A6E0(void);

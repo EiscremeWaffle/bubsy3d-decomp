@@ -1,8 +1,8 @@
 ## Statuss
 
 This is a research scaffold, not a working whole-game source rebuild or a port.
-The validated report credits 89,744 exact code bytes across 419 functions
-(`2.904416%` of mapped code). These include the readable-C 532-byte
+The validated report credits 114,120 exact code bytes across 429 functions
+(`3.693065%` of mapped code). These include the readable-C 532-byte
 `func_80023A84` resource setup, 508-byte `func_80023C98` transform reset,
 328-byte `func_8006BB84` timing helper, its 156-byte wait backend, and the
 448-byte `func_80047050` controller teardown and eight of its backends.
@@ -46,8 +46,11 @@ background-color backend matches with three explicit CTC2 instruction words.
 Eight direct secondary-controller helpers now match plain C as well: timed-record
 setting and deletion, a selection getter, a screen-position setter, two
 component-record copies, the 472-byte basis-swap handler, and the timed-record
-result lookup with its switch table. The secondary controller function itself
-remains unmatched.
+result lookup with its switch table. The complete
+[main controller](../src/game/func_80023E94.c) and
+[secondary controller](../src/game/func_80049454.c) now match all 3,440 and
+3,284 bytes respectively. Remaining transform and downstream backend gaps
+still prevent claiming that the whole grounded-movement path is complete.
 The readable-C pass has additionally converted nine old assembly-backed
 functions (1,852 bytes), and removed instruction snippets from seven existing
 C matches without changing any matched bytes.
@@ -87,10 +90,10 @@ synthetic physical pad packets to turn events through the real callback. A
 second fixture executes the original queue, grounded turn, rotation generator,
 composition, and conversion through to the final synthetic orientation, with
 synthetic actor/move-request state, other engine stubs, and a narrow software
-model for the required GTE operations. This is not a hardware test. The callback
-`func_80023E94` still lacks readable matching C; the queue processor is now a
-readable-C exact match. The unstubbed controller-to-orientation path and
-instruction-free GTE internals remain unfinished. The 268-byte composition
+model for the required GTE operations. This is not a hardware test. The 3,440-byte
+controller callback `func_80023E94` and 3,284-byte secondary controller
+`func_80049454` now match from readable C. The unstubbed controller-to-orientation
+path and instruction-free GTE internals remain unfinished. The 268-byte composition
 backends `func_80076890` and `func_8007699C` now match from C with explicit
 COP2 operations. They write the first and second operand respectively; native
 and original-MIPS modeled tests cover saturation, aliasing, padding, and
@@ -101,8 +104,8 @@ match and is not included in the exact-match totals.
 Both 48-byte square-root forwarding wrappers now match plain C. Readable
 GTE-assisted candidates for their two backends are behavior-tested, including
 negative wrapped inputs, but remain unmatched and uncredited.
-The controller callback's bitmap-to-event loop also has a separately tested
-host model, but the complete callback remains unmatched.
+The controller callback's bitmap-to-event loop is part of the exact callback
+source and is tested from the original entry point.
 The bounded 352-byte GTE basis-transform routine is still an assembly
 transcription, but an optional original-MIPS test now compares its output to the
 fixed-point reference for 132 deterministic matrix/vector cases, including
@@ -129,7 +132,7 @@ and empty compiler barriers.
 The assembly-assisted and assembly-backed matches remain unfinished for
 instruction-free C decompilation.
 Portable host models remain covered by native regression tests. The current report maps
-3,089,676 instruction bytes across all 22 recognized executables, including
+3,090,116 instruction bytes across all 22 recognized executables, including
 explicitly labeled reachable fragments. The original SDK version and complete
 section layout remain unresolved. Assembly-backed matches are not fully
 recovered high-level C, and many actor-state helper meanings remain unknown.
@@ -263,8 +266,8 @@ fingerprint plus cautious format evidence in [config/disc-map.json](../config/di
 
 [config/executable-coverage.json](../config/executable-coverage.json) accounts for
 all 15,818,752 loaded executable payload bytes using the original startup baseline.
-The newer [config/code-map.json](../config/code-map.json) maps 3,089,676 instruction
-bytes and explicitly lists the other 12,729,076 bytes as unclassified code/data.
+The newer [config/code-map.json](../config/code-map.json) maps 3,090,116 instruction
+bytes and explicitly lists the other 12,728,636 bytes as unclassified code/data.
 An inventory or a load region is not a complete internal function map.
 
 To reproduce the maps and update the report using your extracted disc:

@@ -11,7 +11,7 @@ if HAS_UNICORN:
     from unicorn import UC_HOOK_CODE
     from unicorn.mips_const import (
         UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3,
-        UC_MIPS_REG_PC, UC_MIPS_REG_RA, UC_MIPS_REG_S2, UC_MIPS_REG_SP,
+        UC_MIPS_REG_PC, UC_MIPS_REG_RA, UC_MIPS_REG_SP, UC_MIPS_REG_V0,
     )
 
 
@@ -26,6 +26,7 @@ PROMPT = GP + 0x710
 TAG_A = GP + 0x714
 TAG_B = GP + 0x718
 EMPTY_VALUE = 0xFFFFFFFF
+BITMAP_SEED = 0xA5A5A5A5
 
 
 @unittest.skipUnless(HAS_UNICORN, "optional Unicorn package is not installed")
@@ -49,15 +50,15 @@ class OriginalControllerModeOneTailTests(unittest.TestCase):
             )
         ]
         cases.extend(
-            (mode, state, enabled, value, direction, selection, 0x80, 0xFF, 0x7F, 0)
-            for mode, state, enabled, value, direction, selection in itertools.product(
-                (0, 1, 2, 255), (0, 1, 2, 3, 4, 255), (0, 1, 2),
+            (1, state, enabled, value, direction, selection, 0x80, 0xFF, 0x7F, 0)
+            for state, enabled, value, direction, selection in itertools.product(
+                (0, 1, 2, 3, 4, 255), (0, 1, 2),
                 (0, 32, 33, 127, 128, 255), (0, 1, 255), (0, 1),
             )
         )
         cases.extend(
             (
-                generator.choice((0, 1, 1, 1, 2, 255)), generator.choice((0, 1, 2, 3, 4, 255)),
+                1, generator.choice((0, 1, 2, 3, 4, 255)),
                 generator.choice((0, 1, 2, 255)), generator.randrange(256), generator.randrange(256),
                 generator.randrange(256), generator.randrange(256), generator.randrange(256),
                 generator.randrange(256), generator.randrange(8),
@@ -65,7 +66,9 @@ class OriginalControllerModeOneTailTests(unittest.TestCase):
             for _ in range(3000)
         )
         native_outputs = run_native_probe(
-            self, ["src/game/controller_mode_one_tail.c", "tests/test_controller_mode_one_tail.c"],
+            self, ["src/game/func_80023E94.c", "src/game/func_80056678.c",
+                   "src/game/func_8005668C.c", "src/game/func_800566E8.c",
+                   "tests/test_controller_mode_one_tail.c"],
             cases, INPUT, OUTPUT,
         )
         cpu = self.fresh_cpu()
@@ -84,9 +87,21 @@ class OriginalControllerModeOneTailTests(unittest.TestCase):
             uc.mem_write(physical(address), bytes((value & 0xFF,)))
 
         def intercept(uc, address, size, data):
-            if address in (0x80024840, 0x80024BD4):
+            if address == 0x80024BD4:
                 current["stop"] = address
                 uc.emu_stop()
+                return
+            if address in (0x8003AA1C, 0x8001BCE4, 0x8001AE88, 0x8001BCF0):
+                if address == 0x8003AA1C:
+                    write_word(uc, uc.reg_read(UC_MIPS_REG_A0), CONTEXT)
+                    uc.reg_write(UC_MIPS_REG_V0, 1)
+                elif address == 0x8001BCE4:
+                    uc.reg_write(UC_MIPS_REG_V0, current["mode"])
+                elif address == 0x8001AE88:
+                    write_word(uc, uc.reg_read(UC_MIPS_REG_A0), 0)
+                else:
+                    uc.reg_write(UC_MIPS_REG_V0, 0)
+                uc.reg_write(UC_MIPS_REG_PC, uc.reg_read(UC_MIPS_REG_RA))
                 return
             call = {
                 0x800486D0: 1, 0x800483C0: 2, 0x800482D0: 3,
@@ -139,12 +154,15 @@ class OriginalControllerModeOneTailTests(unittest.TestCase):
                 self.assertEqual(a0, 30)
                 return
             elif call == 8:
-                self.assertEqual((a0, a1, a2, a3), (4, 5, 0xFFFF, 0xFFFF))
+                self.assertEqual((a1, a2, a3), (5, 0xFFFF, 0xFFFF))
                 event_pointer = read_word(uc, uc.reg_read(UC_MIPS_REG_SP) + 0x10)
-                self.assertEqual(
-                    struct.unpack("<2I", uc.mem_read(physical(event_pointer), 8)),
-                    (read_word(uc, GP + 0x1B4), read_word(uc, GP + 0x1B8)),
-                )
+                if a0 == 4:
+                    request = bytes(uc.mem_read(physical(event_pointer), 0x88))
+                    self.assertEqual(request[:8], b"BUBQUIT\0")
+                    self.assertEqual(struct.unpack_from("<2I", request, 0x80), (0x200, 0xF0))
+                else:
+                    self.assertEqual(a0, 1)
+                    self.assertEqual(event_pointer, 0)
                 self.assertEqual(uc.reg_read(UC_MIPS_REG_SP), current["stack"])
             elif call == 9:
                 self.assertEqual(a0, 0)
@@ -155,17 +173,29 @@ class OriginalControllerModeOneTailTests(unittest.TestCase):
             uc.reg_write(UC_MIPS_REG_PC, uc.reg_read(UC_MIPS_REG_RA))
 
         cpu.hook_add(UC_HOOK_CODE, intercept)
+        bitmaps = set()
         for index, (entry, native) in enumerate(zip(cases, native_outputs)):
             mode, state, enabled, value, direction, selection, tag_a, tag_b, prompt, mutations = entry
             current.update(
                 mutations=mutations, prompt=prompt, state=state, calls=[], color=[EMPTY_VALUE] * 3,
                 prompt_call_tag=EMPTY_VALUE, color_call_tag=EMPTY_VALUE, stop=None,
-                display_index=0, stack=STACK - 0x120,
+                display_index=0, stack=STACK - 0x120, mode=mode & 0xFF,
             )
             stack = STACK - 0x120
             cpu.mem_write(physical(stack), bytes(0x120))
+            cpu.mem_write(physical(0x801E5000), bytes(28))
             cpu.mem_write(physical(CONTEXT), bytes(0x70))
-            cpu.mem_write(physical(stack + 0x28), struct.pack("<I", CONTEXT))
+            cpu.mem_write(physical(0x801E500C), struct.pack("<I", 0))
+            cpu.mem_write(physical(0x801E5010), bytes((1,)))
+            write_byte(cpu, GP + 0x1A7, 1)
+            write_byte(cpu, GP + 0x1A2, 0)
+            write_byte(cpu, GP + 0x1A6, 0)
+            cpu.mem_write(physical(0x801D5F74), struct.pack("<2I", 0, 0))
+            write_byte(cpu, 0x801D5F7C, 0)
+            cpu.mem_write(physical(0x801D5F84), bytes(2))
+            cpu.mem_write(physical(0x8009EEF0), bytes(64))
+            cpu.mem_write(physical(0x8009EFF0), bytes(64))
+            write_word(cpu, 0x800BE468, BITMAP_SEED)
             write_byte(cpu, CONTEXT + 0x6D, state)
             write_byte(cpu, ENABLED, enabled)
             write_byte(cpu, VALUE, value)
@@ -174,20 +204,18 @@ class OriginalControllerModeOneTailTests(unittest.TestCase):
             write_byte(cpu, PROMPT, prompt)
             write_byte(cpu, TAG_A, tag_a)
             write_byte(cpu, TAG_B, tag_b)
-            write_word(cpu, GP + 0x1B4, tag_a)
-            write_word(cpu, GP + 0x1B8, tag_b)
             write_word(cpu, 0x800BE400, 42)
             write_byte(cpu, 0x800BE680, 0x5A)
             write_word(cpu, 0x800BE698, 0x801E0000)
             write_byte(cpu, 0x801E0052, 0)
-            cpu.reg_write(UC_MIPS_REG_SP, stack)
-            cpu.reg_write(UC_MIPS_REG_S2, mode & 0xFF)
-            cpu.emu_start(0x800245A4, 0, count=1000)
-            self.assertIn(current["stop"], (0x80024840, 0x80024BD4), f"case {index}: {entry}")
-            outcome = {0x80024840: 0, 0x80024BD4: 1}[current["stop"]]
+            cpu.reg_write(UC_MIPS_REG_SP, STACK)
+            cpu.reg_write(UC_MIPS_REG_A0, 0x801E5000)
+            cpu.emu_start(0x80023E94, 0, count=10000)
+            self.assertEqual(current["stop"], 0x80024BD4, f"case {index}: {entry}")
             calls = current["calls"] + [EMPTY_VALUE] * (24 - len(current["calls"]))
             original = (
-                outcome, read_byte(cpu, CONTEXT + 0x6D), read_byte(cpu, ENABLED), read_byte(cpu, VALUE),
+                read_word(cpu, 0x800BE468), read_byte(cpu, CONTEXT + 0x6D),
+                read_byte(cpu, ENABLED), read_byte(cpu, VALUE),
                 read_byte(cpu, DIRECTION), read_byte(cpu, SELECTION), read_byte(cpu, TAG_A),
                 read_byte(cpu, TAG_B), read_byte(cpu, PROMPT), current["prompt_call_tag"],
                 current["color_call_tag"], *current["color"], len(current["calls"]), *calls,
@@ -195,6 +223,8 @@ class OriginalControllerModeOneTailTests(unittest.TestCase):
                 read_byte(cpu, 0x800BE680), read_byte(cpu, CONTEXT + 0x2B),
             )
             self.assertEqual(original, native, f"case {index}: {entry}")
+            bitmaps.add(original[0])
+        self.assertEqual(bitmaps, {BITMAP_SEED, 0xA5A50000})
 
 
 if __name__ == "__main__":

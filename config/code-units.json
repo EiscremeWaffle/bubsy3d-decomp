@@ -1315,9 +1315,21 @@
           "kind": "anchored_function"
         },
         {
+          "start": "0x8002EB70",
+          "end": "0x80030500",
+          "symbol": "func_8002EB70",
+          "kind": "anchored_function"
+        },
+        {
           "start": "0x80030500",
           "end": "0x8003087C",
           "symbol": "func_80030500",
+          "kind": "anchored_function"
+        },
+        {
+          "start": "0x8003087C",
+          "end": "0x800308B0",
+          "symbol": "func_8003087C",
           "kind": "anchored_function"
         },
         {
@@ -6041,18 +6053,6 @@
           "start": "0x8002B668",
           "end": "0x8002B790",
           "symbol": "fragment_8002B668",
-          "kind": "reachable_fragment"
-        },
-        {
-          "start": "0x8002EB70",
-          "end": "0x8002ED84",
-          "symbol": "fragment_8002EB70",
-          "kind": "reachable_fragment"
-        },
-        {
-          "start": "0x8002EE18",
-          "end": "0x80030500",
-          "symbol": "fragment_8002EE18",
           "kind": "reachable_fragment"
         },
         {

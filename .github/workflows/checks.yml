@@ -40,21 +40,9 @@ jobs:
         run: |
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/func_8004FCBC.c src/game/func_8004FCF8.c src/game/func_8004FF28.c tests/test_controller_input.c -o /tmp/test_controller_input
           /tmp/test_controller_input
-      - name: Compile and test controller bitmap dispatch model
+      - name: Compile and test controller bitmap-gate paths
         run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/controller_bitmap_dispatch.c tests/test_controller_bitmap_dispatch.c -o /tmp/test_controller_bitmap_dispatch
-          /tmp/test_controller_bitmap_dispatch
-      - name: Compile and test controller input-preparation model
-        run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/controller_input_prepare.c src/game/func_80056678.c src/game/func_8005668C.c tests/test_controller_input_prepare.c -o /tmp/test_controller_input_prepare
-          /tmp/test_controller_input_prepare
-      - name: Compile and test controller input-routing model
-        run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/controller_input_route.c src/game/controller_input_prepare.c src/game/func_80056678.c src/game/func_8005668C.c tests/test_controller_input_route.c -o /tmp/test_controller_input_route
-          /tmp/test_controller_input_route
-      - name: Compile and test controller bitmap-gate model
-        run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/controller_bitmap_gate.c src/game/func_80056678.c tests/test_controller_bitmap_gate.c -o /tmp/test_controller_bitmap_gate
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/player_model -Isrc/game src/game/func_80023E94.c src/game/func_80056678.c src/game/func_8005668C.c src/game/func_800566E8.c tests/test_controller_bitmap_gate.c -o /tmp/test_controller_bitmap_gate
           /tmp/test_controller_bitmap_gate
       - name: Compile and test controller cycle transition helpers
         run: |
@@ -80,15 +68,17 @@ jobs:
           /tmp/test_cycle_movement_setup
           cc -std=c11 -O2 -Wall -Wextra -Werror -DCYCLE_REAL_TARGET -Isrc/game src/game/cycle_movement_setup.c src/game/grounded_transform.c tests/test_cycle_movement_setup.c -o /tmp/test_cycle_movement_setup_real
           /tmp/test_cycle_movement_setup_real
+          cc -std=c11 -O2 -Wall -Wextra -Werror -DCYCLE_ORIENTED_SETUP -DCYCLE_REAL_DIRECTION -Isrc/game src/game/func_8002EB70.c src/game/func_80030500.c src/game/func_80053F20.c src/game/func_80010038.c src/game/func_8001007C.c src/player_model/player_vector_dot.c tests/test_cycle_movement_setup.c -o /tmp/test_cycle_movement_oriented
+          /tmp/test_cycle_movement_oriented
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/func_80032A2C.c tests/test_cycle_movement_update.c -o /tmp/test_cycle_movement_update
           /tmp/test_cycle_movement_update
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/func_80032A2C.c src/game/func_800516F8.c src/game/func_80054AF0.c src/game/func_80054B20.c src/game/func_80054C7C.c tests/test_cycle_movement_components.c -o /tmp/test_cycle_movement_components
           /tmp/test_cycle_movement_components
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/cycle_movement_setup.c src/game/func_80032A2C.c tests/test_cycle_movement_flow.c -o /tmp/test_cycle_movement_flow
           /tmp/test_cycle_movement_flow
-      - name: Compile and test controller mode-one tail model
+      - name: Compile and test controller mode-one tail
         run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/controller_mode_one_tail.c tests/test_controller_mode_one_tail.c -o /tmp/test_controller_mode_one_tail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/player_model -Isrc/game src/game/func_80023E94.c src/game/func_80056678.c src/game/func_8005668C.c src/game/func_800566E8.c tests/test_controller_mode_one_tail.c -o /tmp/test_controller_mode_one_tail
           /tmp/test_controller_mode_one_tail
       - name: Compile and test controller timing helper
         run: |
@@ -104,6 +94,8 @@ jobs:
           /tmp/test_controller_teardown
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/controller_teardown_backends.c src/game/controller_teardown_legacy.c tests/test_controller_teardown_backends.c -o /tmp/test_controller_teardown_backends
           /tmp/test_controller_teardown_backends
+      - name: Compile exact secondary controller source
+        run: cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game -Isrc/player_model -c src/game/func_80049454.c -o /tmp/secondary_controller.o
       - name: Compile and test secondary controller entry model
         run: |
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/secondary_controller_entry.c tests/test_secondary_controller_entry.c -o /tmp/test_secondary_controller_entry
@@ -122,6 +114,18 @@ jobs:
           /tmp/test_secondary_controller_approach
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game -DSECONDARY_APPROACH_STEP_PROBE src/game/secondary_controller_approach.c tests/test_secondary_controller_approach.c -o /tmp/test_secondary_controller_approach_step
           /tmp/test_secondary_controller_approach_step
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game -DSECONDARY_APPROACH_STEP_PROBE -DSECONDARY_APPROACH_SETTLE_PROBE src/game/secondary_controller_approach.c tests/test_secondary_controller_approach.c -o /tmp/test_secondary_controller_approach_settle
+          /tmp/test_secondary_controller_approach_settle
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/secondary_controller_approach_check.c tests/test_secondary_controller_approach_check.c -o /tmp/test_secondary_controller_approach_check
+          /tmp/test_secondary_controller_approach_check
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/secondary_controller_approach_finish.c tests/test_secondary_controller_approach_finish.c -o /tmp/test_secondary_controller_approach_finish
+          /tmp/test_secondary_controller_approach_finish
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/secondary_controller_approach_settle.c tests/test_secondary_controller_approach_settle.c -o /tmp/test_secondary_controller_approach_settle_loop
+          /tmp/test_secondary_controller_approach_settle_loop
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game -DSECONDARY_SETTLE_REAL_STEP src/game/secondary_controller_approach_settle.c src/game/secondary_controller_approach.c tests/test_secondary_controller_approach_settle.c -o /tmp/test_secondary_controller_approach_settle_loop_real
+          /tmp/test_secondary_controller_approach_settle_loop_real
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/secondary_controller_approach.c src/game/secondary_controller_approach_check.c src/game/secondary_controller_approach_settle.c src/game/secondary_controller_approach_finish.c src/game/secondary_controller_approach_run.c tests/test_secondary_controller_approach_flow.c -o /tmp/test_secondary_controller_approach_flow
+          /tmp/test_secondary_controller_approach_flow
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game -DSECONDARY_APPROACH_REAL_MULTIPLY src/game/secondary_controller_approach.c src/game/func_8001007C.c tests/test_secondary_controller_approach.c -o /tmp/test_secondary_controller_approach_real
           /tmp/test_secondary_controller_approach_real
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/secondary_controller_rotation.c tests/test_secondary_controller_rotation_buttons.c -o /tmp/test_secondary_controller_rotation_buttons
@@ -144,15 +148,19 @@ jobs:
           /tmp/test_controller_camera_transition
           cc -std=c11 -O2 -Wall -Wextra -Werror -DREAL_CAMERA -Isrc/game src/game/func_80027114.c src/game/func_8004ED78.c tests/test_controller_camera_transition.c -o /tmp/test_controller_camera_transition_real
           /tmp/test_controller_camera_transition_real
+      - name: Compile and test camera terrain probe search
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/func_80045284.c src/game/func_800308B0.c tests/test_camera_probe_search.c -o /tmp/test_camera_probe_search
+          /tmp/test_camera_probe_search
       - name: Compile and test texture font position updates
         run: |
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/func_800481D4.c tests/test_texture_font_position.c -o /tmp/test_texture_font_position
           /tmp/test_texture_font_position
           cc -std=c11 -O2 -Wall -Wextra -Werror -DREAL_POSITION -Isrc/game src/game/func_800481D4.c src/game/func_80055DF4.c src/game/func_80055E38.c tests/test_texture_font_position.c -o /tmp/test_texture_font_position_real
           /tmp/test_texture_font_position_real
-      - name: Compile and test integrated grounded-controller input model
+      - name: Compile and test exact main-controller source
         run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/controller_input_prepare.c src/game/controller_input_route.c src/game/controller_bitmap_gate.c src/game/controller_bitmap_dispatch.c src/game/controller_mode_one_tail.c src/game/controller_grounded_input_path.c src/game/func_80056678.c src/game/func_8005668C.c tests/test_controller_grounded_input_path.c -o /tmp/test_controller_grounded_input_path
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/player_model -Isrc/game src/game/func_80023E94.c src/game/func_80056678.c src/game/func_8005668C.c src/game/func_800566E8.c tests/test_controller_grounded_input_path.c -o /tmp/test_controller_grounded_input_path
           /tmp/test_controller_grounded_input_path
       - name: Compile and test secondary-controller event helper
         run: |
@@ -304,6 +312,8 @@ jobs:
           /tmp/test_main_path_resource_setup
       - name: Compile and test texture-font color dispatch
         run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/func_800486D0.c tests/test_texture_font_create.c -o /tmp/test_texture_font_create
+          /tmp/test_texture_font_create
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/game src/game/func_800482D0.c tests/test_texture_font_color.c -o /tmp/test_texture_font_color
           /tmp/test_texture_font_color
       - name: Test real texture-font color backend and overlap

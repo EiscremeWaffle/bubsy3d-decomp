@@ -6,7 +6,7 @@
       "load_start": "0x80010000",
       "load_end": "0x800BE800",
       "entry_point": "0x8004EB64",
-      "reachable_code_bytes": 344140,
+      "reachable_code_bytes": 344340,
       "function_entry_candidates": [
         "0x80010000",
         "0x80010038",
@@ -239,6 +239,7 @@
         "0x8002EAE0",
         "0x8002EB70",
         "0x80030500",
+        "0x8003087C",
         "0x800308B0",
         "0x80032A2C",
         "0x80032C8C",
@@ -1248,14 +1249,6 @@
         },
         {
           "start": "0x8002EB70",
-          "end": "0x8002ED84"
-        },
-        {
-          "start": "0x8002EE18",
-          "end": "0x8003087C"
-        },
-        {
-          "start": "0x800308B0",
           "end": "0x80032944"
         },
         {
@@ -4158,21 +4151,23 @@
         },
         {
           "start": "0x8002EB70",
-          "end": "0x8002ED84",
-          "size": 532,
-          "kind": "reachable_fragment"
-        },
-        {
-          "start": "0x8002EE18",
           "end": "0x80030500",
-          "size": 5864,
-          "kind": "reachable_fragment"
+          "size": 6544,
+          "kind": "anchored_function"
         },
         {
           "start": "0x80030500",
           "end": "0x8003087C",
           "size": 892,
           "kind": "anchored_function"
+        },
+        {
+          "start": "0x8003087C",
+          "end": "0x800308B0",
+          "size": 52,
+          "kind": "anchored_function",
+          "symbol": "func_8003087C",
+          "evidence": "52-byte helper called at 0x8003C038 immediately before the grounded movement setup call; writes its byte argument to 0x800BE021 (gp+0x2C5) and returns at 0x800308A8 with delay slot at 0x800308AC."
         },
         {
           "start": "0x800308B0",
@@ -9187,8 +9182,8 @@
           "kind": "anchored_function"
         }
       ],
-      "anchored_functions": 993,
-      "reachable_fragments": 66,
+      "anchored_functions": 995,
+      "reachable_fragments": 64,
       "indirect_references": [
         {
           "site": "0x80015ABC",
@@ -17707,6 +17702,11 @@
           "address": "0x8002B138",
           "symbol": "level_reload_player_model",
           "evidence": "MIPS stack-frame prologue and matching epilogue at 0x8002B54C; calls model selector at 0x8002B1A4; source assertion references ../f/level.c line 0x809"
+        },
+        {
+          "address": "0x8003087C",
+          "symbol": "func_8003087C",
+          "evidence": "52-byte helper called at 0x8003C038 immediately before the grounded movement setup call; writes its byte argument to 0x800BE021 (gp+0x2C5) and returns at 0x800308A8 with delay slot at 0x800308AC."
         }
       ],
       "static_pointer_evidence": [
@@ -21272,14 +21272,6 @@
           "end": "0x8002EB70"
         },
         {
-          "start": "0x8002ED84",
-          "end": "0x8002EE18"
-        },
-        {
-          "start": "0x8003087C",
-          "end": "0x800308B0"
-        },
-        {
           "start": "0x80032944",
           "end": "0x80032A2C"
         },
@@ -22232,7 +22224,7 @@
           "end": "0x800BE800"
         }
       ],
-      "unclassified_payload_bytes": 370612
+      "unclassified_payload_bytes": 370412
     },
     {
       "path": "L1/L1.EXE",
@@ -224337,7 +224329,7 @@
     }
   ],
   "status": "Evidence-based reachable-code map; remaining dynamic targets and unclassified payload prevent whole-game completeness",
-  "code_bytes": 3089916,
-  "bounded_function_count": 10567,
-  "fragment_count": 1169
+  "code_bytes": 3090116,
+  "bounded_function_count": 10569,
+  "fragment_count": 1167
 }

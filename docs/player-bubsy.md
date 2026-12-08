@@ -41,8 +41,8 @@ experimental MIPS-II scheduling profile to place the store in the `jr` delay
 slot; the emitted instructions are MIPS-I. This profile is specific to these
 two small getters and does not identify the original Bubsy compiler.
 
-The validated report credits 89,744 exact code bytes across 419 functions,
-or `2.904416%` of mapped code. The total includes two Clang-built
+The validated report credits 114,120 exact code bytes across 429 functions,
+or `3.693065%` of mapped code. The total includes two Clang-built
 getters, the assembly-backed death handler,
 the readable-C grounded-state handler, the readable-C shared transition
 `func_800347EC`, the movement consumer
@@ -61,6 +61,8 @@ below, and the five grounded-path helpers `func_800556D0`,
 `func_8001B558`, `func_80034EF8`, `func_8003539C`, and `func_80039158`,
 and the three bounded
 move-request caller transcriptions `func_80015A54`, `func_8003CC78`, and `func_80041218`,
+the exact 3,440-byte main controller `func_80023E94` and 3,284-byte secondary
+controller `func_80049454`,
 20 assembly-assisted C copies of
 `func_80010128`, the L0 assembly-assisted Q20.12 dot product `func_800100A0`, and
 the assembly-assisted Q20.12 scalar multiply `func_8001007C` and C distance approximation
@@ -488,8 +490,8 @@ scans the returned object-index list. Entries whose resolved object has bit
 at object offset `+0x0C`. Its native test covers transform arguments, the
 optional update gate, both level-record and auxiliary-object resolution, event
 payloads, and nonpositive list counts. The meanings of the three transform
-globals and the relationship of this routine to the still-unmatched callback
-`func_80023E94` remain uncertain.
+globals remain uncertain; its caller
+[func_80023E94](../src/game/func_80023E94.c) now matches all 3,440 bytes.
 
 Its transform dependencies [`func_8002E858`, `func_8002E954`, and
 `func_8002EA80`](../src/game/grounded_transform.c) match 184, 136, and 96
@@ -550,12 +552,125 @@ path and the non-rotating variant with a temporary target position used by
 the caller at `0x8003C068`. It covers gates, wrapped coordinate deltas,
 minimum nonzero steps, target restoration, and the completion callback. Its
 [original-MIPS test](../tests/test_original_cycle_movement_setup.py) compares
-3,080 cases each with a stubbed target helper and with the matched
+3,081 cases each with a stubbed target helper and with the matched
 `func_8002E858` target calculation, including mutations of the saved
-position and temporary target during a callback. This is not a byte match or
-a replacement for the rest of `func_8002EB70`. A further 2,413 original-MIPS comparisons per
+position and temporary target during a callback. The secondary step uses a
+fresh position sample after the target is restored. Writing through a pointer
+to the pre-override sample does not change that step. The model keeps a
+narrower five-argument interface for the transition tests; the full routine
+is the matched source below. A further 2,413 original-MIPS comparisons per
 variant run the cycle transition through this modeled setup, both with a
 stubbed target helper and with the matched target calculation.
+
+The [full movement setup](../src/game/func_8002EB70.c) matches all 6,544
+bytes of `func_8002EB70`. It also handles the path where the low byte of
+`a4` is **one**. It updates two
+persistent XYZ offsets at `0x8009F86C` and `0x8009F87C` before publishing
+the movement steps. With an explicit target, nonzero `a7` uses a fixed
+three-frame divisor for its X/Z steps; Y still uses the supplied duration.
+Without an explicit target it adds the focus increment to the existing step,
+rather than clearing it. Other `a4` values take the translation path but
+publish their actual low byte. The original also contains a disabled block
+at `0x8002ED84`–`0x8002EE14` that the unconditional jump at `0x8002ED7C`
+skips. It would move only the target component's X and Z to the explicit
+target and contains a further skipped clear of `a7`. The readable source
+keeps it as a constant-false block because `-O0` still emits that code; the
+code map traces it through two analyst-confirmed trace entries.
+
+The [direction adjustment](../src/game/func_80030500.c) used in this
+branch matches all 892 bytes at `-O0` from readable C. That includes a 16-byte
+`.rodata` initializer for an unused `{0, 0x1000, 0}` vector. It copies the
+requested direction and distance to its outputs, then stops if both
+horizontal components of the player's facing (from `func_80054AF0`) are at
+most 408. It also stops if the normalized horizontal facing and request have
+a Q12 dot product below `-0xB50`, which is more than about 135 degrees apart.
+Otherwise it takes the component's side column, negates it unless it already
+points toward the request, and subtracts the horizontal facing. When the
+requested Y magnitude exceeds 356, it averages the requested and facing Y,
+rounding toward zero. It then scales the horizontal result by
+`func_8005359C(0x1000 - average²)` and adds the average to Y. The normalized
+result replaces the direction, and the distance grows by one eighth. The
+duration output pointer, the sixth argument, is never written. The setup test
+compares 436 cases with both orientation helpers intercepted and another
+484 with the original direction routine executing on MIPS and its C
+counterpart on the host. The latter covers the horizontal thresholds, dot
+cutoff and vertical adjustment boundary; the Q12 multiply and dot routines
+run on both sides. Normalization, scaling, component queries, and the
+camera terrain-avoidance helper at `0x800308B0` remain test substitutes in that
+comparison. The direction routine's vector negation,
+[`func_80053F20`](../src/game/func_80053F20.c), matches all 56 bytes at `-O2`;
+it negates with 32-bit wrapping and stores each component in turn.
+
+The oriented branch passes its eye and focus through
+[`func_800308B0`](../src/game/func_800308B0.c), a camera terrain-avoidance
+search. All 8,340 bytes match from readable C, including the 120-byte
+`.rodata` probe tables, a five-byte `.sdata` probe-origin initializer, and the
+original divide traps. It copies both points to the outputs and calls
+`func_800691AC(400)`, which only stores its halfword at `0x800BE41E`.
+[`func_80045284`](../src/game/func_80045284.c) (276 bytes, also exact) then
+scans a 5x5 terrain-height window around the focus. A new low skips the high
+comparison for the same cell. If both points clear the highest cell (height
+times 32 above the bases at `0x800BDEE4` and `0x800BDEE8`) or the window is
+flat, the routine stores 600 and returns. A zero byte at `0x800BE021` returns
+without searching. Every path returns one.
+
+The search builds a look basis from the eye-to-focus vector and walks five
+probes through its transpose:
+
+| Probe | Origin | Basis direction | Steps (x128 units) |
+| --- | --- | --- | --- |
+| 0 | focus | `(0, 0, -0x320)` | 1 to 5 |
+| 1, 2 | eye | `(-/+0x100, 0, 0x320)` | 7, 6 |
+| 3, 4 | focus | `(-/+0x100, 0, 0x100)` | 3 to 1 |
+
+Each sample's clearance is the probe height minus the ground height. A
+**wall** needs clearance below `-0x20` and either a ground normal Y below
+`0xFAE` or an eye above the focus. Probe 0's first two steps also need the
+normal below `0x666` or clearance below `-0x280` for a wall. Otherwise they can
+record a **ledge**: normal Y at least `0x666` and clearance at least `-0x280`.
+A later deep sample turns that ledge into a wall. A missing ground sample
+blocks immediately.
+
+- A wall behind the view moves the eye along the basis forward column, with Y
+  cleared, by the eye distance minus the hit distance minus `0x140`. After a
+  miss, the shift is the eye distance minus `0x140`. Neither shift goes below
+  zero. If the player component's forward column has Y below `-0xB50`, the
+  focus moves along the component's up column by
+  `|sin(0x11C) * distance / cos(0x11C)|`, where the distance is from the
+  camera position to the component. Its Y then decreases by `0x100`.
+- The ledge response runs only when the eye is above the focus and the ledge
+  distance is nonzero. It moves the eye horizontally by a quarter of the gap. The eye then
+  rises by 1.25x the ledge depth times the eye distance divided by the ledge
+  distance, capped at `0x600`. The focus rises by one eighth of that, and the
+  routine stores 500.
+- Walls at probes 1 or 2 shift the focus sideways by `amount * 256 / 0x180`;
+  two walls use their distances with a 15-unit dead zone. The amount is the
+  wall depth beyond `0x20`, capped at `0x180`, or `0x180` after a miss. It
+  loses 5/16 when probe 0 also hit a wall. Unless a ledge was found, the eye
+  rises by the amount and the focus by a quarter of it. Probes 3 and 4 apply
+  the same shift only after a wall behind the view, without a ledge, and only
+  when probes 1 and 2 did not shift. They lift only the focus.
+- The routine finally stores 600 when no side probe hit a wall, otherwise 400.
+
+When probes 1 and 2 both hit walls and either ended on a missing sample, the
+original compares an uninitialized stack distance. The
+[original-MIPS comparison](../tests/test_original_camera_probe_search.py)
+runs 1,728 terrain scans and 3,000 searches against the
+[native harness](../tests/test_camera_probe_search.c). Both sides replay one
+scripted helper stream and hash every helper's inputs, so call order, vectors,
+bases, and scale arguments are compared. Misses are scripted so that
+uninitialized comparison cannot occur, and fresh random stack garbage for each
+case checks that no other output depends on uninitialized memory. The test
+also emulates the BIOS `memcpy` used by the struct initializers. It requires
+every branch above, every probe miss, and both side directions.
+
+The grounded movement caller at `0x8003C038` also invokes
+[`func_8003087C`](../src/game/func_8003087C.c), a plain-C byte setter for
+`0x800BE021`, before calling the setup routine with a temporary target. The
+52-byte setter is included in the validated report. The
+[`func_8002EAE0`](../src/game/func_8002EAE0.c) predicate also matches all 92
+bytes; it returns true when elapsed movement equals duration minus one,
+including the original 32-bit wraparound behavior.
 
 The movement state is advanced by
 [`func_80032A2C`](../src/game/func_80032A2C.c), whose 608 bytes independently
@@ -613,13 +728,11 @@ tables and the indicated runtime gates:
    clear latch. It then snapshots both button halfwords and mirrors bits
    8 and 11 in both directions. A separate flag enables mirroring bits 6,
    12, and 14 from the second halfword to the first. The matched bit helper
-   `func_8005668C` **sets** a missing bit; it does not clear it. The
-   [input-preparation model](../src/game/controller_input_prepare.c) and
-   [original-MIPS test](../tests/test_original_controller_input_prepare.py)
-   compare 11,192 cases, including all relevant bit combinations, latch
-   values, both port statuses, and preservation of the rest of the record.
-   The test executes the original helper calls and stops before the remaining
-   callback logic. This is a bounded host model, not an exact callback match.
+   `func_8005668C` **sets** a missing bit; it does not clear it.
+   The complete callback is now readable C in
+   [func_80023E94](../src/game/func_80023E94.c), including this input
+   preparation prefix. Original-MIPS comparisons drive this source directly
+   from the callback entry, rather than combining fragment models.
 5. When its gates allow the bitmap branch, `func_80023E94` uses tables at
    `0x8009EEF0` and `0x8009EFF0`. For the first port, the digital-pad
    protocol's directional right and left bits become bits 13 and 15 in this
@@ -648,71 +761,30 @@ tables and the indicated runtime gates:
    `func_8001C04C`, and leaves before bitmap mapping. Original-MIPS tests cover
    equality, signed boundaries, and wraparound in that comparison.
 
-   The following [input-routing model](../src/game/controller_input_route.c)
-   covers the timeout check and the two-port split through `0x8002413C`.
-   It snapshots the runtime mode, compares the wrapped `reference + 100`
-   as a signed word, and only routes the second port when its mode byte is
-   exactly one. The selected halfword is captured before calling the
-   secondary controller, so callback mutations do not change that selection.
-   The [original-MIPS comparison](../tests/test_original_controller_input_route.py)
-   covers 7,016 boundary and randomized cases, including callback mutations;
-   some start at the full callback entry and run the existing input-preparation
-   model first. Routing callbacks are stubbed, and the test stops at the
-   timeout exit or the next controller branch. This is a bounded host model,
-   not an exact match for the complete callback.
+   The callback snapshots the runtime mode, performs the signed wrapped
+   timeout comparison, routes the selected second-port halfword when enabled,
+   handles the mode-one prompt and pulse branches, then applies the hold,
+   action, timeout, and bitmap-mapping gates. The corresponding tests start at
+   `0x80023E94` and compare the exact C source against original-MIPS execution,
+   including callback mutations that influence later branches.
 
-   The [pre-bitmap gate model](../src/game/controller_bitmap_gate.c) covers
-   `0x80024840..0x80024A70`. It handles the context blocks, bit-11 hold and
-   special-action paths, bit-8 toggle path, and timeout countdown before
-   deciding whether to enter the bitmap loop. Its
-   [original-MIPS comparison](../tests/test_original_controller_bitmap_gate.py)
-   covers 9,457 boundary and randomized cases, including callback changes to
-   the hold counter, context, cursor, and action latch. Its external callbacks
-   are stubbed; it is not an exact match. The model accepts initialized,
-   separate scratch storage for the cyclic entry: if lookup fails and the
-   assertion callback returns, the original still passes the existing stack
-   contents to the next callback.
+   The [integrated callback test](../tests/test_original_controller_grounded_input_path.py)
+   executes the exact C from the entry and compares 6,771 cases of state,
+   emitted events, bitmap snapshots, and callback mutations. Dedicated
+   [bitmap-gate](../tests/test_original_controller_bitmap_gate.py) and
+   [mode-one-tail](../tests/test_original_controller_mode_one_tail.py)
+   comparisons cover 7,729 and 4,672 cases respectively, also starting at
+   `0x80023E94`. These tests stub external callbacks while running the
+   production callback source; the host fixtures preserve the second-port
+   mode/mapping-row alias at `0x801D5F7C`.
 
-   The [bounded integrated model](../src/game/controller_grounded_input_path.c)
-   connects preparation, routing, the pre-bitmap gates, event mapping, and the
-   recovered mode-one prompt/pulse tail. Its
-   [original-MIPS comparison](../tests/test_original_controller_grounded_input_path.py)
-   runs 6,767 cases from the original callback entry, comparing model state,
-   emitted event IDs and bitmap snapshots, and callback mutations. State-three
-   setup is exercised by the separate tail comparison. Mode-one button coverage
-   includes pulse-enabled color keys 14/12, interval keys 6/11, and no-op exits
-   for other button bits. Added one-hot cases cover every bit in both pulse
-   states; pulse-disabled checks also cover buttons 11/8. The
-   interval-open selected path emits the observed transition events, while the
-   unselected path resets the context and runs the cleanup sequence. Original-
-   MIPS comparisons cover both paths from state two. With the pulse disabled,
-   button 11 is interval-gated; on success it clears the flash flag and calls
-   the observed follow-up helper. Button 8's no-flash and closed-interval exits
-   and interval-gated UI setup are modeled. The pre-bitmap action latch and
-   mode-one flash flag share the byte at `0x800BDF00`; the integrated test
-   checks readiness, interval gating, and callback mutations of that byte.
-   The test sets special-action flags to zero, stubs interval/resource and
-   other external callbacks, and records emitted events instead of executing
-   the queue. These are behavioral host
-   models, not byte-matched callback C or a complete grounded-movement path.
-   The second-port mode byte at `0x801D5F7C` also aliases the low byte of the
-   third mapping-row word; the integration fixture preserves that alias.
-
-   The separate [mode-one model](../src/game/controller_mode_one_tail.c)
-   covers prompt setup and the brightness pulse from `0x800245A4`, plus the
-   button-14/button-12 color response at `0x80024178`, the enabled-pulse
-   button-6/button-11 branch at `0x80024210`, and the pulse-disabled
-   button-11/button-8 checks at `0x8002442C`. The color response sets pulse value
-   to 128, chooses the tag by button 12, and updates selection after the callback.
-   The enabled-pulse branch models its no-op and closed-interval exits, both
-   state-zero paths, and selected/unselected transitions from state two.
-   The interval-gated disabled-pulse button-11 path and button-8 UI setup are
-   modeled, along with no-op button exits. State-three setup at `0x80024614`
-   models its event setup, display callbacks, context transition, and pulse handoff.
-   Original-MIPS comparisons cover 9,688 tail cases, including state-three setup,
-   and these button branches in
-   the 6,767-case integrated test. These are bounded behavioral models, not
-   exact matches.
+   Mode one includes the color response, interval-gated transitions, prompt
+   setup, and the state-three `BUBQUIT` request. The tail test verifies the
+   request name and its `0x200` by `0xF0` dimensions against original memory.
+   The full callback also handles the hold/action and toggle branches,
+   countdown, and mapped press/release events. The C is an exact match for this
+   3,440-byte function; it does not mean the remaining transform or downstream
+   controller backends, or the full grounded-movement path, are complete.
 
    Its camera-transition dependency
    [func_80027114](../src/game/func_80027114.c) is a 300-byte readable-C
@@ -796,21 +868,12 @@ tables and the indicated runtime gates:
    original-MIPS tests cover assertion mutations, tag narrowing, overlapping
    input, and shared color data across multiple slots.
 
-   The bounded bitmap loop has a separate
-   [readable host model](../src/game/controller_bitmap_dispatch.c). Each
-   pressed bit is set and emits its mapped event even when already held;
-   each previously set but now clear bit is cleared and emits its release
-   mapping. The bitmap update precedes the callback. A mapping word is tested
-   for zero before its event ID is narrowed to eight bits, and selector,
-   row, table, and bitmap changes made by a callback affect later bits.
-   The [native test](../tests/test_controller_bitmap_dispatch.c) covers held
-   and released bits, zero mappings, and callback mutations. An
-   [original-MIPS test](../tests/test_original_controller_route.py) checks
-   513 synthetic scenarios, and a direct native-C/original comparison checked
-   another 1,025 scenarios. These tests enter the loop with its required
-   registers and stack already initialized and stub event dispatch; they do
-   not cover the callback's preceding gates. The loop model is not a byte
-   match, and the complete 3,440-byte callback remains unreconstructed.
+   In the bitmap loop, each pressed bit is set and emits its mapped event even
+   when already held; each previously set but now clear bit is cleared and
+   emits its release mapping. The bitmap update precedes event dispatch, and
+   the callback rereads the mapping row and table on later iterations. This
+   loop is part of the exact `func_80023E94` source and is exercised by the
+   original-MIPS tests from the callback entry, not by a detached fragment.
 6. `func_8001AEC0` initializes the configuration at `0x801D891C`, and the
    matched [func_80027F08](../src/game/func_80027F08.c) publishes its heading
    table and copies parameters through
@@ -950,6 +1013,23 @@ and callback mutations against the executable. A
 poller and these three C helpers together for activation and release; hardware,
 backend operations, and the final event dispatcher are stubbed.
 
+The text-creation dependency [`func_800486D0`](../src/game/func_800486D0.c)
+now independently matches all 1,400 bytes. It handles centering, glyph
+selection, line breaks, tagged-slot allocation, and the six payload setters.
+The C uses character-register constraints, but no inline instructions. The
+shared declaration now describes its signed 16-bit coordinates and integer
+result; the three matched callers still compile to their original bytes.
+This match is included in the validated report.
+
+Its [original-MIPS comparison](../tests/test_original_texture_font_create.py)
+checks 2,964 cases with synthetic glyph metrics and stubbed payload setters:
+signed coordinate truncation, 49/50/51-character limits, occupied slots,
+invalid bytes, setter errors, and callback mutations. The default color is
+copied before the length callback. Capacity checks include spaces and line
+breaks, even though those characters do not allocate slots. Invalid input
+returns zero without undoing earlier allocations; setter failures report
+assertions and continue if the assertion callback returns.
+
 The matched [func_80048488](../src/game/func_80048488.c) walks those 50 slots;
 for every tag other than `-1`, it calls `func_80048504` and `func_80048C48`
 with the tag read before either callback. Later slots are read live, so callback
@@ -1019,9 +1099,10 @@ or composition. It includes direct and snapshot entry, identical or separate
 snapshot sources, and null and non-null bindings. It models the GTE on both
 sides and does not establish physical hardware behavior; the exercised chains
 have at most four nodes. The controller callback
-calls `func_80049454` at `0x8002410C` and `0x80024128`; that helper can call
-`func_80051678` at `0x80049EBC` or `0x80049FB8`, subject to gates not yet
-fully recovered. The separate reset routine begins after `func_80023E94`
+calls [func_80049454](../src/game/func_80049454.c) at `0x8002410C` and
+`0x80024128`; that helper calls `func_80051678` at `0x80049EBC` or
+`0x80049FB8` from its approach and settle loops. Those controller gates are
+now recovered in the matched C. The separate reset routine begins after `func_80023E94`
 ends at `0x80024C04`.
 
 The snapshot calls [func_80010220](../src/game/func_80010220.c) to copy seven
@@ -1288,8 +1369,17 @@ matrix, installs the current secondary basis, conditionally updates the tick
 result, rechecks the volatile controller flag around callbacks, and restores
 the saved matrix. Its [original-MIPS test](../tests/test_original_secondary_controller_basis_swap.py)
 compares 480 combinations of tick parity, result state, flag values, callback
-mutations, and matrix contents; the called engine helpers are stubbed. The
-secondary controller `func_80049454` itself remains unmatched.
+mutations, and matrix contents; the called engine helpers are stubbed.
+
+The complete [secondary controller](../src/game/func_80049454.c) now matches
+all **3,284 bytes / 821 instructions** with the pinned PSX compiler. Its readable
+C covers initialization, timeout handling, manual basis rotation, confirmation,
+distance sampling, approach and settle loops, both contact-event paths, and
+cleanup. Target-only register constraints and empty barriers retain temporary
+and call-argument scheduling without replacing the C operations with assembly.
+Host builds pass null arguments to two helpers whose ignored arguments are
+omitted by the shipped caller. The bounded models below remain useful local
+comparison fixtures; they are no longer the only C reconstruction of this routine.
 
 Its [entry model](../src/game/secondary_controller_entry.c) covers the initial
 record setup, timer increment and expiration event, timed-result exit, and
@@ -1347,6 +1437,71 @@ also compares 2,045 cases using the real fixed-point multiply. The separate
 approach-step model covers `0x80049DD0..0x80049E78`, including the signed
 iteration threshold, wrapping movement, height clamp, and callback mutations;
 its original-MIPS test compares 4,636 cases with transforms stubbed.
+
+The [post-step check](../src/game/secondary_controller_approach_check.c)
+at `0x80049E78` compares the new signed distance with the **previous frame's
+sample**, not a fixed cutoff. Only a strict decrease runs the four frame
+callbacks and increments the iteration. The updated height then decides
+whether to repeat (`0x80049DD0`) or leave the loop (`0x80049FF8`). An equal
+or increasing distance does not increment the iteration: negative height
+routes to `0x80049A70`; otherwise an eligible overlap routes to `0x80049FB0`
+and all other cases to `0x80049F08`. Eligibility uses only the low byte:
+`256` is false while `257` is true. The
+[differential test](../tests/test_original_secondary_controller_approach_step.py)
+compares 526 cases at these boundaries with engine calls stubbed. It checks
+the retained distance, overlap, height, iteration and call order; it does not execute
+the event or contact paths after the handoff or establish a byte match.
+
+The [settle-motion model](../src/game/secondary_controller_approach.c) now
+covers `0x80049F08..0x80049FB0`: byte `0x800BE278` gates the one-time
+sequence `(6, 1, 1)` call before both wrapped translations. Unlike the
+earlier approach step, this branch does not clamp either height. The same
+differential test compares 1,080 cases, including non-boolean gate bytes,
+overflow, and mutations of the step and position arrays during callbacks.
+This remains a bounded behavioral model, not a byte match.
+
+The [settle-loop model](../src/game/secondary_controller_approach_settle.c)
+continues from `0x80049EDC` with its own 30-frame counter, separate from the
+approach iteration at stack `+0xF4`. It preserves the overlap sample from
+the post-step check, checks height before each frame, and skips motion on
+eligible contact. Height becoming negative during the 30th frame still
+takes the normal exit; an earlier negative height reaches the low-event
+boundary. Its [original-MIPS test](../tests/test_original_secondary_controller_approach_settle.py)
+compares 612 cases with motion stubbed and another 612 with the real C
+settle translations and stubbed transform/sequence callbacks. These also
+check live overlap/step mutations, sequence-gate resets, and callback order.
+
+The [exit model](../src/game/secondary_controller_approach_finish.c) covers
+`0x80049FF8..0x8004A0F4`: it restores component mode, clears pending input,
+then either cleans up or queues event 26 and changes the selection. The
+success path reloads the game-context pointer after callbacks, toggles the
+captured result context, deletes the selected pair of timed records, and
+reloads selection before choosing display text. Its
+[original-MIPS test](../tests/test_original_secondary_controller_approach_finish.py)
+compares 1,920 cases with engine calls stubbed, including low-byte
+eligibility, mutable event arguments, context swaps, and selection changes
+during deletion callbacks. Another 1,920 cases begin at the low-height event
+block `0x80049A70` and continue through the same exit: the original can queue
+event 26 twice if eligibility and overlap still hold after the first event
+and input callbacks. Both paths reuse the same C event helper. Neither the
+loop nor exit model is independently byte-matched; both are now covered by
+the exact complete secondary-controller C source.
+
+The [integrated approach branch](../src/game/secondary_controller_approach_run.c)
+now connects setup, repeated movement, the settle loop, and both exit paths.
+Its [comparison](../tests/test_original_secondary_controller_approach_flow.py)
+runs uninterrupted original execution from `0x80049CB8` to `0x8004A0F4`
+for 560 cases, checking every callback in order along with both positions,
+step/offset vectors, overlap, iteration, context selection, and handle state.
+Cases cover immediate negative-height exits, equality after 0/1/19/20/21
+decreasing-distance samples, both height-clamp sides, low-byte eligibility,
+30-frame boundaries, and callback mutations across model boundaries.
+The distance output now lives in the approach state: a callback retaining
+its pointer can write during exit, as it can to the original controller's
+stack slot. The former block-local output reproduced an AddressSanitizer
+stack-use-after-return in this integrated test; the persistent output passes.
+Engine helpers remain stubbed, and this integrated branch is not a byte match
+or a replacement for the earlier secondary-controller branches.
 
 Its [result-counter helper](../src/game/func_8002E348.c) matches all 196 bytes
 in readable C. It selects a counter from the current selection, adds the
@@ -2418,10 +2573,10 @@ and component replacement before the animation-flag read.
 This establishes **state/animation -> stride/increment -> pending translation**,
 not the complete controller -> heading path. The complementary deceleration
 producer below completes another bounded stride path. Its gate has writers in
-`func_800347EC`, including `0x80034CBC` and `0x80034E28`. Those state
-transitions, the input callback, and remaining heading writers need readable
-matches. The
-shared dispatcher's temporary basis-rotation/stride path and its column
+`func_800347EC`, including `0x80034CBC` and `0x80034E28`. That state-transition
+helper and the input callback now have complete readable matches, but this
+bounded stride result does not establish end-to-end controller/heading behavior.
+The shared dispatcher's temporary basis-rotation/stride path and its column
 reconstruction are now recovered and native-tested, but the GTE backends are
 not. The model-mode byte is not an
 identified controller input. The already-matched `func_80054AF0` is a

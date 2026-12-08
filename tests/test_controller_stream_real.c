@@ -16,7 +16,7 @@ uint32_t g_input_stream_index;
 int32_t g_input_stream_words[2];
 uint8_t g_input_effect_active;
 int8_t g_input_effect_channel;
-uint8_t g_input_effect_context[1];
+char g_input_effect_context[1];
 uint8_t g_texture_font_loaded;
 TextureFontSlot g_texture_font_slots[TEXTURE_FONT_SLOT_COUNT];
 uint32_t g_texture_font_count;
@@ -55,11 +55,12 @@ int32_t func_8004FCF8(uint32_t *buttons_out) {
     return CONTROLLER_NONE;
 }
 
-void func_800486D0(void *context, int32_t first, int32_t second, int8_t *channel) {
+int32_t func_800486D0(const char *context, int16_t first, int16_t second, int8_t *channel) {
     assert(context == g_input_effect_context && first == 0x23 && second == 0x1A9);
     assert(g_input_effect_active == 1 && channel == &g_input_effect_channel);
     *channel = 5;
     record(START_EFFECT);
+    return 1;
 }
 
 int32_t func_800481D4(int32_t channel, int32_t first, int32_t second) {

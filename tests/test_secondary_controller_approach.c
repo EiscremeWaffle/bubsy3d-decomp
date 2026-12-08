@@ -1,5 +1,6 @@
 #include "secondary_controller_approach.h"
 #include "secondary_controller_entry.h"
+#include "sequence_queries.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -24,12 +25,12 @@ typedef struct ProbeOutput {
 #ifdef SECONDARY_APPROACH_STEP_PROBE
 typedef struct StepInput {
     int32_t base[4], position[4], step[3], iteration;
-    uint32_t mutations;
+    uint32_t mutations, sequence_started;
 } StepInput;
 
 typedef struct StepOutput {
     int32_t base[4], position[4], step[3];
-    uint32_t count, calls[2];
+    uint32_t count, calls[3], sequence_started;
 } StepOutput;
 
 static StepInput *active_step;
@@ -39,6 +40,7 @@ static ComponentRotationMatrix anchor;
 
 SecondaryControllerApproachActor g_secondary_controller_approach_actor;
 MovePreparationInfo g_secondary_controller_approach_move_info;
+uint8_t g_secondary_controller_approach_sequence_started;
 void *g_extra_model_handle;
 static MovePreparationComponent handles[2];
 static ComponentRotationMatrix components[2];
@@ -55,6 +57,19 @@ static void xor_word(int32_t *value, uint32_t mask) {
     memcpy(&bits, value, sizeof(bits));
     bits ^= mask;
     memcpy(value, &bits, sizeof(bits));
+}
+
+int32_t func_8001C6BC(int32_t index, int32_t state, int32_t value) {
+    assert(index == 6 && state == 1 && value == 1);
+#ifdef SECONDARY_APPROACH_STEP_PROBE
+    assert(active_step != NULL && step_output.count == 0);
+    step_output.calls[step_output.count++] = 3;
+    if (active_step->mutations & 16) xor_word(&active_step->base[1], 0x80000000u);
+    if (active_step->mutations & 32) g_secondary_controller_approach_sequence_started = 255;
+#else
+    assert(0 && "unexpected settle-sequence call during approach setup");
+#endif
+    return -1;
 }
 
 #ifndef SECONDARY_APPROACH_REAL_MULTIPLY
@@ -79,7 +94,7 @@ int32_t func_80054C7C(
 ) {
 #ifdef SECONDARY_APPROACH_STEP_PROBE
     if (active_step != NULL) {
-        assert(basis == NULL && step_output.count < 2);
+        assert(basis == NULL && step_output.count < 3);
         if (component == &anchor) {
             assert(position == active_step->base);
             step_output.calls[step_output.count++] = 1;
@@ -184,12 +199,19 @@ static StepOutput run_step_probe(const StepInput *input) {
     StepInput state = *input;
     memset(&step_output, 0, sizeof(step_output));
     active_step = &state;
+    g_secondary_controller_approach_sequence_started = (uint8_t)state.sequence_started;
+#ifdef SECONDARY_APPROACH_SETTLE_PROBE
+    secondary_controller_approach_settle_step(state.base, state.position, state.step,
+                                              &anchor, &components[0]);
+#else
     secondary_controller_approach_step(state.iteration, state.base, state.position, state.step,
                                        &anchor, &components[0]);
+#endif
     active_step = NULL;
     memcpy(step_output.base, state.base, sizeof(state.base));
     memcpy(step_output.position, state.position, sizeof(state.position));
     memcpy(step_output.step, state.step, sizeof(state.step));
+    step_output.sequence_started = g_secondary_controller_approach_sequence_started;
     return step_output;
 }
 #endif
@@ -237,10 +259,15 @@ int main(int argc, char **argv) {
     if (argc != 1) return 2;
 #ifdef SECONDARY_APPROACH_STEP_PROBE
     {
-        StepInput input = {{0, 159, 0, 77}, {0, 0, 0, 88}, {1, 0, 3}, 19, 1};
+        StepInput input = {{0, 159, 0, 77}, {0, 0, 0, 88}, {1, 0, 3}, 19, 1, 0};
         StepOutput result = run_step_probe(&input);
+#ifdef SECONDARY_APPROACH_SETTLE_PROBE
+        assert(result.count == 3 && result.calls[0] == 3 && result.calls[1] == 1 && result.calls[2] == 2);
+        assert(result.base[1] == 159 && result.sequence_started == 1);
+#else
         assert(result.count == 2 && result.calls[0] == 1 && result.calls[1] == 2);
         assert(result.base[1] == 160 && result.position[0] == 1);
+#endif
         assert((uint32_t)result.position[1] == 0x80000000u && result.position[3] == 88);
     }
 #endif

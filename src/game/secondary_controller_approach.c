@@ -1,5 +1,6 @@
 #include "secondary_controller_approach.h"
 #include "secondary_controller_entry.h"
+#include "sequence_queries.h"
 #include <string.h>
 
 extern int32_t func_8001007C(int32_t left, int32_t right, int32_t *output);
@@ -65,6 +66,20 @@ void secondary_controller_approach_step(
         }
         func_80054C7C(anchor, 0, base);
     }
+    add_step(position, step);
+    func_80054C7C(component, 0, position);
+}
+
+void secondary_controller_approach_settle_step(
+    int32_t base[4], int32_t position[4], const int32_t step[3],
+    ComponentRotationMatrix *anchor, ComponentRotationMatrix *component
+) {
+    if (g_secondary_controller_approach_sequence_started == 0) {
+        func_8001C6BC(6, 1, 1);
+        g_secondary_controller_approach_sequence_started = 1;
+    }
+    add_step(base, step);
+    func_80054C7C(anchor, 0, base);
     add_step(position, step);
     func_80054C7C(component, 0, position);
 }

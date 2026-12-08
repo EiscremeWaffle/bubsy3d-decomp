@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 
 from tools.command import CommandDeadline, run_command
 from tools.fetch_tools import download_checked, extract_tar_checked, fetch_matching_tools
-from tools.gcc_match import aspsx_version, compiled_rodata_bytes, helper_definitions, matching_linker_script, normalize_delay_slots, normalize_double_immediates, rodata_layout, small_data_declarations, small_data_layout
+from tools.gcc_match import aspsx_version, compiled_data_bytes, data_layout, helper_definitions, local_small_data_labels, matching_linker_script, normalize_delay_slots, normalize_double_immediates, small_data_declarations, small_data_layout
 from tools.progress import BASE_MATCHES_PATH, SCOPE_PATH, SNAPSHOT_PATH, compiled_symbol_bytes, expand_base_matches, extract_startup, load_json, matching_source_declarations, stage_report, unit_symbols, validate_report
 from tools.verify_original import HEADER_SIZE, ROOT
 
@@ -94,10 +94,20 @@ class ProgressTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "Invalid small-data"):
                 small_data_layout({"globals": globals, "small_data": invalid})
 
+    def test_local_small_data_labels_only_collects_sdata_literals(self):
+        assembly = "\n".join([
+            "\t.rdata", "\t.align\t2", "$LC0:", "\t.ascii\t\"QUIT LEVEL?\\000\"",
+            "\t.sdata", "\t.align\t2", "$LC1:", "\t.ascii\t\"YES\\000\"",
+            "\t.section\t.rodata", "$LC2:", "\t.ascii\t\"GAME OVER!\\000\"",
+            "\t.sdata", "$LC3:", "\t.ascii\t\"BUBQUIT\\000\"",
+            "\t.text", "$L4:", "\tlw\t$2,$LC3",
+        ])
+        self.assertEqual(local_small_data_labels(assembly), ["$LC1", "$LC3"])
+
     def test_rodata_layout_and_linker_order(self):
         source = {"rodata": {"start": "0x800139A8", "size": 132}}
-        self.assertIsNone(rodata_layout({}))
-        self.assertEqual(rodata_layout(source), (0x800139A8, 132))
+        self.assertIsNone(data_layout({}, "rodata"))
+        self.assertEqual(data_layout(source, "rodata"), (0x800139A8, 132))
         default = "SECTIONS { .text 0x8004B35C : SUBALIGN(4) { *(.text) } }\n"
         self.assertEqual(matching_linker_script(0x8004B35C, {}), default)
         script = matching_linker_script(0x8004B35C, source)
@@ -114,7 +124,19 @@ class ProgressTests(unittest.TestCase):
             {"start": "0x800139A8", "size": 132, "extra": 1},
         ):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "read-only data"):
-                rodata_layout({"rodata": invalid})
+                data_layout({"rodata": invalid}, "rodata")
+
+    def test_small_initialized_data_is_placed_at_its_original_address(self):
+        source = {"sdata": {"start": "0x800BE028", "size": 5}}
+        self.assertEqual(data_layout(source, "sdata"), (0x800BE028, 5))
+        script = matching_linker_script(0x800308B0, {**source, "rodata": {"start": "0x800127F0", "size": 120}})
+        self.assertIn(".sdata 0x800BE028 : SUBALIGN(4) { *(.sdata) }", script)
+        self.assertLess(script.index(".rodata"), script.index(".text"))
+        self.assertLess(script.index(".text"), script.index(".sdata"))
+        self.assertLess(script.index(".sdata"), script.index(".MIPS.abiflags"))
+        self.assertIn(".MIPS.abiflags", matching_linker_script(0x800308B0, source))
+        with self.assertRaisesRegex(ValueError, "small initialized data"):
+            data_layout({"sdata": {"start": "0x800BE029", "size": 5}}, "sdata")
 
     def test_compiled_rodata_requires_mapped_bounds(self):
         source = {"rodata": {"start": "0x800139A8", "size": 4}}
@@ -123,16 +145,19 @@ class ProgressTests(unittest.TestCase):
         section.__getitem__ = Mock(side_effect={"sh_addr": 0x800139A8, "sh_size": 4}.__getitem__)
         section.data.return_value = b"DATA"
         elf.get_section_by_name.return_value = section
-        self.assertEqual(compiled_rodata_bytes(elf, {}), b"")
-        self.assertEqual(compiled_rodata_bytes(elf, source), b"DATA")
+        self.assertEqual(compiled_data_bytes(elf, {}, "rodata"), b"")
+        self.assertEqual(compiled_data_bytes(elf, source, "rodata"), b"DATA")
+        elf.get_section_by_name.assert_called_with(".rodata")
+        self.assertEqual(compiled_data_bytes(elf, {"sdata": source["rodata"]}, "sdata"), b"DATA")
+        elf.get_section_by_name.assert_called_with(".sdata")
         elf.get_section_by_name.return_value = None
         with self.assertRaisesRegex(ValueError, "mapped bounds"):
-            compiled_rodata_bytes(elf, source)
+            compiled_data_bytes(elf, source, "rodata")
         elf.get_section_by_name.return_value = section
         for address, size in ((0x800139A4, 4), (0x800139A8, 8)):
             section.__getitem__.side_effect = {"sh_addr": address, "sh_size": size}.__getitem__
             with self.subTest(address=address, size=size), self.assertRaisesRegex(ValueError, "mapped bounds"):
-                compiled_rodata_bytes(elf, source)
+                compiled_data_bytes(elf, source, "rodata")
 
     def test_small_data_layout_accepts_signed_16_bit_boundaries(self):
         gp = 0x800BDD5C
@@ -220,27 +245,28 @@ class ProgressTests(unittest.TestCase):
 
     def test_matching_source_requires_original_rodata_equality(self):
         symbol = {"name": "handler", "start": "0x80010000", "end": "0x80010004", "size": 4}
-        source = {"symbols": ["handler"], "rodata": {"start": "0x80010004", "size": 4}}
-        spec = {"symbols": [symbol], "matching_sources": [source]}
         mapped = [{"symbol": "handler", "start": symbol["start"], "end": symbol["end"]}]
         reference = bytes(HEADER_SIZE) + b"CODEDATA"
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            output = root / "matching" / "handler"
-            output.mkdir(parents=True)
-            (output / "handler.elf").write_bytes(b"mocked ELF")
-            with (
-                patch("tools.gcc_match.build_gcc_symbol", return_value=b"CODE"),
-                patch("elftools.elf.elffile.ELFFile"),
-                patch("tools.gcc_match.compiled_rodata_bytes", return_value=b"DATA"),
-            ):
-                self.assertEqual(len(matching_source_declarations(spec, reference, 0x80010000, mapped, root)), 1)
-                for invalid in (bytes(HEADER_SIZE) + b"CODEFAIL", bytes(HEADER_SIZE) + b"CODEDA"):
-                    with self.subTest(reference=invalid[-8:]), self.assertRaisesRegex(ValueError, "read-only data does not byte-match"):
-                        matching_source_declarations(spec, invalid, 0x80010000, mapped, root)
-                source["rodata"]["start"] = "0x8000FFFC"
-                with self.assertRaisesRegex(ValueError, "read-only data does not byte-match"):
-                    matching_source_declarations(spec, reference, 0x80010000, mapped, root)
+        for key, description in (("rodata", "read-only data"), ("sdata", "small initialized data")):
+            source = {"symbols": ["handler"], key: {"start": "0x80010004", "size": 4}}
+            spec = {"symbols": [symbol], "matching_sources": [source]}
+            with self.subTest(section=key), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                output = root / "matching" / "handler"
+                output.mkdir(parents=True)
+                (output / "handler.elf").write_bytes(b"mocked ELF")
+                with (
+                    patch("tools.gcc_match.build_gcc_symbol", return_value=b"CODE"),
+                    patch("elftools.elf.elffile.ELFFile"),
+                    patch("tools.gcc_match.compiled_data_bytes", return_value=b"DATA"),
+                ):
+                    self.assertEqual(len(matching_source_declarations(spec, reference, 0x80010000, mapped, root)), 1)
+                    for invalid in (bytes(HEADER_SIZE) + b"CODEFAIL", bytes(HEADER_SIZE) + b"CODEDA"):
+                        with self.subTest(reference=invalid[-8:]), self.assertRaisesRegex(ValueError, f"{description} does not byte-match"):
+                            matching_source_declarations(spec, invalid, 0x80010000, mapped, root)
+                    source[key]["start"] = "0x8000FFFC"
+                    with self.assertRaisesRegex(ValueError, f"{description} does not byte-match"):
+                        matching_source_declarations(spec, reference, 0x80010000, mapped, root)
 
     def test_shared_match_specs_expand_into_each_unit(self):
         configuration = {

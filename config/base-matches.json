@@ -206,7 +206,7 @@
           "aspsx_version": "2.30",
           "compiler_profile": "Plain C result-display tick callback; all 240 bytes match, including callback-sensitive scale, tag, phase, and event reloads.",
           "flags": ["-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
-          "headers": ["src/game/result_display.h", "src/game/grounded_event_records.h", "src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/result_display.h", "src/game/grounded_event_records.h", "src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "globals": {
             "g_result_display_phase": "0x800BDFD1",
             "g_result_display_scale": "0x800BE520",
@@ -222,7 +222,7 @@
           "aspsx_version": "2.30",
           "compiler_profile": "Plain C result-display initializer; all 116 bytes match, including the callback address and tag rereads.",
           "flags": ["-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
-          "headers": ["src/game/result_display.h", "src/game/grounded_event_records.h", "src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/result_display.h", "src/game/grounded_event_records.h", "src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "globals": {
             "g_result_display_phase": "0x800BDFD1",
             "g_result_display_scale": "0x800BE520",
@@ -663,6 +663,84 @@
           "symbols": ["func_8002E824"]
         },
         {
+          "source": "src/game/func_8002EB70.c",
+          "compiler": "gcc-2.6.3-psx",
+          "compiler_profile": "Readable C timed movement setup with mode-one camera offset tracking; all 6544 bytes match at -O0 with divide traps, including the disabled target-height block that the shipped build skips.",
+          "flags": ["-O0", "-G8", "-msoft-float", "-fno-pic", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
+          "maspsx_flags": ["--expand-div"],
+          "headers": [
+            "src/game/cycle_movement_oriented.h", "src/game/cycle_movement_setup.h",
+            "src/game/grounded_transform.h", "src/game/queue_update.h", "src/game/component_rotation.h",
+            "tools/gcc_include/stdint.h"
+          ],
+          "globals": {
+            "g_unknown_800BE020": "0x800BE020", "g_unknown_800BE022": "0x800BE022",
+            "g_unknown_800BE024": "0x800BE024", "g_unknown_800BE528": "0x800BE528",
+            "g_unknown_80186108": "0x80186108", "g_unknown_80186109": "0x80186109",
+            "g_unknown_80186110": "0x80186110", "g_unknown_80186114": "0x80186114",
+            "g_unknown_80186118": "0x80186118", "g_unknown_80186144": "0x80186144",
+            "g_unknown_80186148": "0x80186148", "g_cycle_eye_offset": "0x8009F86C",
+            "g_cycle_target_offset": "0x8009F87C"
+          },
+          "small_data": {"gp": "0x800BDD5C", "symbols": ["g_unknown_800BE020", "g_unknown_800BE022", "g_unknown_800BE024"]},
+          "symbols": ["func_8002EB70"]
+        },
+        {
+          "source": "src/game/func_80030500.c",
+          "compiler": "gcc-2.6.3-psx",
+          "compiler_profile": "Readable C camera direction adjustment; all 892 bytes match at -O0 with its unused up-vector initializer in .rodata.",
+          "flags": ["-O0", "-G8", "-msoft-float", "-fno-pic", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
+          "headers": [
+            "src/game/cycle_movement_oriented.h", "src/game/cycle_movement_setup.h",
+            "src/game/grounded_transform.h", "tools/gcc_include/stdint.h"
+          ],
+          "rodata": {"start": "0x800127E0", "size": 16},
+          "symbols": ["func_80030500"]
+        },
+        {
+          "source": "src/game/func_8003087C.c",
+          "compiler": "gcc-2.6.3-psx",
+          "compiler_profile": "Plain C grounded movement-mode byte setter; all 52 bytes match at -O0.",
+          "flags": ["-O0", "-G8", "-msoft-float", "-fno-pic", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
+          "headers": ["tools/gcc_include/stdint.h"],
+          "globals": {"g_unknown_800BE021": "0x800BE021"},
+          "small_data": {"gp": "0x800BDD5C", "symbols": ["g_unknown_800BE021"]},
+          "symbols": ["func_8003087C"]
+        },
+        {
+          "source": "src/game/func_800308B0.c",
+          "compiler": "gcc-2.6.3-psx",
+          "aspsx_version": "2.30",
+          "compiler_profile": "Readable C camera terrain-avoidance probe search; all 8340 bytes match at -O0 with the original probe tables in .rodata/.sdata and divide traps.",
+          "flags": ["-O0", "-G8", "-msoft-float", "-fno-pic", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
+          "maspsx_flags": ["--expand-div"],
+          "headers": [
+            "src/game/cycle_terrain.h", "src/game/cycle_movement_oriented.h", "src/game/cycle_movement_setup.h",
+            "src/game/grounded_transform.h", "tools/gcc_include/stdint.h"
+          ],
+          "globals": {
+            "g_unknown_800BDEE4": "0x800BDEE4", "g_unknown_800BDEE8": "0x800BDEE8",
+            "g_unknown_800BE021": "0x800BE021", "g_unknown_800BE524": "0x800BE524",
+            "g_unknown_800BE528": "0x800BE528", "memcpy": "0x80082EAC"
+          },
+          "small_data": {"gp": "0x800BDD5C", "symbols": ["g_unknown_800BE021", "g_unknown_800BE524"]},
+          "rodata": {"start": "0x800127F0", "size": 120},
+          "sdata": {"start": "0x800BE028", "size": 5},
+          "symbols": ["func_800308B0"]
+        },
+        {
+          "source": "src/game/func_8002EAE0.c",
+          "compiler": "gcc-2.6.3-psx",
+          "compiler_profile": "Plain C movement completion predicate; all 92 bytes match at -O0.",
+          "flags": ["-O0", "-G8", "-msoft-float", "-fno-pic", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
+          "headers": ["tools/gcc_include/stdint.h"],
+          "globals": {
+            "g_unknown_80186110": "0x80186110",
+            "g_unknown_80186114": "0x80186114"
+          },
+          "symbols": ["func_8002EAE0"]
+        },
+        {
           "source": "src/game/func_800720FC.c",
           "compiler": "gcc-2.6.3-psx",
           "aspsx_version": "2.21",
@@ -685,7 +763,7 @@
           "compiler": "gcc-2.6.3-psx",
           "compiler_profile": "Readable C tagged-slot color dispatcher; all 240 bytes match with target register constraints and empty barriers, but no instruction transcription. Reloads the loaded flag after its assertion and visits live slot tags in order.",
           "flags": ["-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
-          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "functions": {"func_800556D0": "0x800556D0", "func_80055EA8": "0x80055EA8"},
           "globals": {
             "g_texture_font_loaded": "0x80189C71",
@@ -752,7 +830,7 @@
           "compiler": "gcc-2.6.3-psx",
           "compiler_profile": "Plain C three-byte texture-font color setter; all 52 bytes match. Returns 0x16 for a null payload and copies sequentially, including overlapping inputs.",
           "flags": ["-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
-          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "symbols": ["func_80055EA8"]
         },
         {
@@ -777,7 +855,7 @@
           "compiler": "gcc-2.6.3-psx",
           "compiler_profile": "Plain C font-position X setter; all 28 bytes match.",
           "flags": ["-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
-          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "symbols": ["func_80055DF4"]
         },
         {
@@ -785,7 +863,7 @@
           "compiler": "gcc-2.6.3-psx",
           "compiler_profile": "Plain C font-position Y setter; all 28 bytes match.",
           "flags": ["-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
-          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "symbols": ["func_80055E38"]
         },
         {
@@ -793,7 +871,7 @@
           "compiler": "gcc-2.6.3-psx",
           "compiler_profile": "Readable C font-position slot scan; all 252 bytes match with bounded register constraints preserving original scheduling.",
           "flags": ["-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
-          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "globals": {"g_texture_font_loaded": "0x80189C71", "g_texture_font_slots": "0x80189C90", "g_texture_font_state_condition": "0x80013730", "g_texture_font_source_path": "0x80013724"},
           "symbols": ["func_800481D4"]
         },
@@ -888,6 +966,14 @@
           "flags": ["-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
           "headers": ["tools/gcc_include/stdint.h"],
           "symbols": ["func_80053EA0"]
+        },
+        {
+          "source": "src/game/func_80053F20.c",
+          "compiler": "gcc-2.6.3-psx",
+          "compiler_profile": "Plain C vector negation; all 56 bytes match at -O2, including wrapping negation and sequential overlapping stores.",
+          "flags": ["-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer", "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"],
+          "headers": ["tools/gcc_include/stdint.h"],
+          "symbols": ["func_80053F20"]
         },
         {
           "source": "src/game/func_80064528.c",
@@ -1063,7 +1149,7 @@
           "headers": [
             "src/game/controller_input.h", "src/game/game_transition.h",
             "src/game/sequence_queries.h", "src/game/texture_font_slots.h",
-            "tools/gcc_include/stdint.h"
+            "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"
           ],
           "globals": {
             "g_input_stream_mode": "0x800BE2E5",
@@ -1126,7 +1212,7 @@
           "headers": [
             "src/game/game_transition.h", "src/game/input_events.h",
             "src/game/texture_font_slots.h", "src/game/timeout_resources.h",
-            "tools/gcc_include/stdint.h"
+            "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"
           ],
           "globals": {
             "g_timeout_event_id": "0x801D8AC4",
@@ -1152,6 +1238,28 @@
           "symbols": ["func_80045278"]
         },
         {
+          "source": "src/game/func_80045284.c",
+          "compiler": "gcc-2.6.3-psx",
+          "compiler_profile": "Plain C terrain height range scan; all 276 bytes match with gp-relative grid globals, clamped bounds and the original low-before-high comparison.",
+          "flags": [
+            "-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer",
+            "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"
+          ],
+          "headers": [
+            "src/game/cycle_terrain.h", "src/game/cycle_movement_oriented.h", "src/game/cycle_movement_setup.h",
+            "src/game/grounded_transform.h", "tools/gcc_include/stdint.h"
+          ],
+          "globals": {
+            "g_unknown_800BE1C1": "0x800BE1C1", "g_unknown_800BE1C2": "0x800BE1C2",
+            "g_unknown_800BE63C": "0x800BE63C", "g_unknown_800BE670": "0x800BE670"
+          },
+          "small_data": {
+            "gp": "0x800BDD5C",
+            "symbols": ["g_unknown_800BE1C1", "g_unknown_800BE1C2", "g_unknown_800BE63C", "g_unknown_800BE670"]
+          },
+          "symbols": ["func_80045284"]
+        },
+        {
           "source": "src/game/func_80048488.c",
           "compiler": "gcc-2.6.3-psx",
           "compiler_profile": "Plain C sweep of 50 tagged texture-font slots, retaining each tag across its two callbacks; all 124 bytes match.",
@@ -1159,7 +1267,7 @@
             "-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer",
             "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"
           ],
-          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "globals": {"g_texture_font_slots": "0x80189C90"},
           "symbols": ["func_80048488"]
         },
@@ -1386,6 +1494,29 @@
           "symbols": ["func_8002C9D4"]
         },
         {
+          "source": "src/game/func_800486D0.c",
+          "compiler": "gcc-2.6.3-psx",
+          "compiler_profile": "Readable C texture-font creation, centering, slot allocation and assertions; all 1400 bytes match with character-register constraints, no inline instructions.",
+          "flags": [
+            "-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer",
+            "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"
+          ],
+          "headers": [
+            "src/game/texture_font_slots.h", "src/game/controller_support.h",
+            "tools/gcc_include/stdint.h", "tools/gcc_include/stddef.h"
+          ],
+          "globals": {
+            "g_texture_font_loaded": "0x80189C71", "g_texture_font_slots": "0x80189C90",
+            "g_texture_font_count": "0x800BE24C", "g_font_glyphs": "0x800A1D54",
+            "g_font_default_color": "0x800BE258", "g_texture_font_source_path": "0x80013724",
+            "g_texture_font_state_condition": "0x80013730", "g_texture_font_error_condition": "0x8001370C",
+            "g_font_character_condition": "0x8001376C", "g_font_capacity_condition": "0x80013778",
+            "g_font_invalid_message": "0x800BE25C"
+          },
+          "small_data": {"gp": "0x800BDD5C", "symbols": ["g_texture_font_count"]},
+          "symbols": ["func_800486D0"]
+        },
+        {
           "source": "src/game/func_800483C0.c",
           "compiler": "gcc-2.6.3-psx",
           "compiler_profile": "Plain C scan of 50 tagged texture-font slots with assertion and callback paths; all 200 bytes match.",
@@ -1393,7 +1524,7 @@
             "-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer",
             "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"
           ],
-          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "globals": {
             "g_texture_font_loaded": "0x80189C71",
             "g_texture_font_slots": "0x80189C90",
@@ -1411,7 +1542,7 @@
             "-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer",
             "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"
           ],
-          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "globals": {
             "g_texture_font_loaded": "0x80189C71",
             "g_texture_font_slots": "0x80189C90",
@@ -1428,7 +1559,7 @@
             "-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer",
             "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"
           ],
-          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h"],
+          "headers": ["src/game/texture_font_slots.h", "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"],
           "globals": {
             "g_texture_font_loaded": "0x80189C71",
             "g_texture_font_slots": "0x80189C90",
@@ -2782,7 +2913,7 @@
             "src/game/game_transition.h", "src/game/grounded_transform.h", "src/game/input_events.h",
             "src/game/level_records.h", "src/game/move_preparation.h",
             "src/game/reset_resources.h", "src/game/texture_font_slots.h",
-            "tools/gcc_include/stdint.h"
+            "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"
           ],
           "globals": {
             "g_unknown_8001211C": "0x8001211C",
@@ -2816,7 +2947,7 @@
             "src/game/game_transition.h", "src/game/grounded_transform.h", "src/game/input_events.h",
             "src/game/level_records.h", "src/game/move_preparation.h",
             "src/game/reset_resources.h", "src/game/texture_font_slots.h",
-            "tools/gcc_include/stdint.h"
+            "tools/gcc_include/stdint.h", "src/game/controller_support.h", "tools/gcc_include/stddef.h"
           ],
           "globals": {
             "g_level_record_count": "0x801D8994",
@@ -2835,6 +2966,113 @@
             ]
           },
           "symbols": ["func_80023C98"]
+        },
+        {
+          "source": "src/game/func_80023E94.c",
+          "compiler": "gcc-2.6.3-psx",
+          "aspsx_version": "2.30",
+          "compiler_profile": "Readable C main controller callback covering port latches, quit/continue prompts, the pulse menu, hold gates, and pressed/released event dispatch; all 3,440 bytes and the callback's .rodata/.sdata strings match.",
+          "flags": [
+            "-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer",
+            "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"
+          ],
+          "headers": [
+            "src/game/controller_context.h", "src/game/cyclic_entries.h", "src/game/game_transition.h",
+            "src/game/input_events.h", "src/game/texture_font_slots.h", "src/game/controller_support.h",
+            "tools/gcc_include/stdint.h", "tools/gcc_include/stddef.h"
+          ],
+          "globals": {
+            "g_controller_action_latched": "0x800BDF00",
+            "g_controller_button_bitmap": "0x800BE468",
+            "g_controller_button_hold": "0x800BDF02",
+            "g_controller_button_tag": "0x800BE478",
+            "g_controller_cycle_cursor": "0x800BDF20",
+            "g_controller_lifecycle_state": "0x801D5FB4",
+            "g_controller_port_1_latched": "0x800BDF03",
+            "g_controller_port_2_latched": "0x800BDF04",
+            "g_controller_port_session": "0x801D5F70",
+            "g_controller_pressed_events": "0x8009EEF0",
+            "g_controller_prompt_tag": "0x800BE46C",
+            "g_controller_pulse_direction": "0x800BE464",
+            "g_controller_pulse_enabled": "0x800BDEFF",
+            "g_controller_pulse_selection": "0x800BDF01",
+            "g_controller_pulse_tag_a": "0x800BE470",
+            "g_controller_pulse_tag_b": "0x800BE474",
+            "g_controller_pulse_value": "0x800BE460",
+            "g_controller_released_events": "0x8009EFF0",
+            "g_controller_timeout_ticks": "0x800BDEFE",
+            "g_game_source_path": "0x800120AC",
+            "g_level_config": "0x800BE698",
+            "g_unknown_800BE680": "0x800BE680"
+          },
+          "small_data": {
+            "gp": "0x800BDD5C",
+            "symbols": [
+              "g_controller_timeout_ticks", "g_controller_pulse_enabled",
+              "g_controller_action_latched", "g_controller_pulse_selection",
+              "g_controller_button_hold", "g_controller_port_1_latched",
+              "g_controller_port_2_latched", "g_controller_cycle_cursor",
+              "g_controller_pulse_value", "g_controller_pulse_direction",
+              "g_controller_button_bitmap", "g_controller_prompt_tag",
+              "g_controller_pulse_tag_a", "g_controller_pulse_tag_b",
+              "g_controller_button_tag"
+            ]
+          },
+          "rodata": {"start": "0x80012128", "size": 61},
+          "sdata": {"start": "0x800BDF08", "size": 22},
+          "symbols": ["func_80023E94"]
+        },
+        {
+          "source": "src/game/func_80049454.c",
+          "compiler": "gcc-2.6.3-psx",
+          "aspsx_version": "2.30",
+          "compiler_profile": "Readable C complete secondary controller: initialization, timeout, rotation, confirmation, approach and settle loops, contact event and cleanup. All 3,284 bytes match; target-only temporary constraints and empty barriers preserve the original register scheduling.",
+          "flags": [
+            "-O2", "-G8", "-msoft-float", "-fno-pic", "-fomit-frame-pointer",
+            "-S", "-DBUBSY3D_MATCH_ORIGINAL_L0"
+          ],
+          "headers": [
+            "src/game/secondary_controller_approach.h", "src/game/component_rotation.h",
+            "src/game/controller_context.h", "src/game/controller_result.h",
+            "src/game/grounded_case37.h", "src/game/move_preparation.h",
+            "src/game/secondary_controller_confirm.h", "src/game/controller_support.h",
+            "src/game/grounded_event_records.h", "src/game/secondary_controller_entry.h",
+            "src/game/level_records.h", "src/game/game_transition.h",
+            "src/game/input_events.h", "src/game/sequence_queries.h",
+            "src/game/component_records.h", "src/game/heading_timed_records.h",
+            "src/game/queue_update.h",
+            "tools/gcc_include/stdint.h", "tools/gcc_include/stddef.h"
+          ],
+          "globals": {
+            "g_extra_model_handle": "0x800BE0C4",
+            "g_level_record_count": "0x801D8994",
+            "g_level_records": "0x801D89A4",
+            "g_secondary_controller_approach_actor": "0x801D5F30",
+            "g_secondary_controller_approach_move_info": "0x801D4E28",
+            "g_secondary_controller_approach_sequence_started": "0x800BE278",
+            "g_secondary_controller_basis": "0x8018B978",
+            "g_secondary_controller_basis_output": "0x8018B998",
+            "g_secondary_controller_confirm_event": "0x800BE640",
+            "g_secondary_controller_confirm_position": "0x8018B950",
+            "g_secondary_controller_flag_505": "0x800BE261",
+            "g_secondary_controller_flag_506": "0x800BE262",
+            "g_secondary_controller_flag_507": "0x800BE263",
+            "g_secondary_controller_initialized": "0x800BE274",
+            "g_secondary_controller_selection_nonzero_text": "0x80013794",
+            "g_secondary_controller_selection_zero_text": "0x800137A0",
+            "g_secondary_controller_timeout_text": "0x80013788",
+            "g_secondary_controller_timer": "0x800BE276",
+            "g_unknown_8009F58C": "0x8009F58C"
+          },
+          "small_data": {
+            "gp": "0x800BDD5C",
+            "symbols": [
+              "g_secondary_controller_initialized", "g_secondary_controller_timer",
+              "g_secondary_controller_flag_505", "g_secondary_controller_flag_506",
+              "g_secondary_controller_flag_507", "g_secondary_controller_approach_sequence_started"
+            ]
+          },
+          "symbols": ["func_80049454"]
         },
         {
           "source": "src/game/func_80038430.c",
@@ -3482,6 +3720,7 @@
         {"name": "func_8006BB84", "start": "0x8006BB84", "end": "0x8006BCCC", "size": 328},
         {"name": "func_80023A84", "start": "0x80023A84", "end": "0x80023C98", "size": 532},
         {"name": "func_80023C98", "start": "0x80023C98", "end": "0x80023E94", "size": 508},
+        {"name": "func_80023E94", "start": "0x80023E94", "end": "0x80024C04", "size": 3440},
         {"name": "func_80038430", "start": "0x80038430", "end": "0x80038844", "size": 1044},
         {"name": "func_80032A2C", "start": "0x80032A2C", "end": "0x80032C8C", "size": 608},
         {"name": "func_80022B5C", "start": "0x80022B5C", "end": "0x80022BE0", "size": 132},
@@ -3505,6 +3744,7 @@
         {"name": "func_8002BD0C", "start": "0x8002BD0C", "end": "0x8002BE68", "size": 348},
         {"name": "func_800493CC", "start": "0x800493CC", "end": "0x800493F8", "size": 44},
         {"name": "func_800493F8", "start": "0x800493F8", "end": "0x80049454", "size": 92},
+        {"name": "func_80049454", "start": "0x80049454", "end": "0x8004A128", "size": 3284},
         {"name": "func_8004753C", "start": "0x8004753C", "end": "0x80047550", "size": 20},
         {"name": "func_80055D94", "start": "0x80055D94", "end": "0x80055DCC", "size": 56},
         {"name": "func_80052094", "start": "0x80052094", "end": "0x800520FC", "size": 104},
@@ -3520,6 +3760,11 @@
         {"name": "func_80039AB4", "start": "0x80039AB4", "end": "0x80039F34", "size": 1152},
         {"name": "func_8002B620", "start": "0x8002B620", "end": "0x8002B668", "size": 72},
         {"name": "func_8002E824", "start": "0x8002E824", "end": "0x8002E858", "size": 52},
+        {"name": "func_8002EAE0", "start": "0x8002EAE0", "end": "0x8002EB3C", "size": 92},
+        {"name": "func_8002EB70", "start": "0x8002EB70", "end": "0x80030500", "size": 6544},
+        {"name": "func_80030500", "start": "0x80030500", "end": "0x8003087C", "size": 892},
+        {"name": "func_8003087C", "start": "0x8003087C", "end": "0x800308B0", "size": 52},
+        {"name": "func_800308B0", "start": "0x800308B0", "end": "0x80032944", "size": 8340},
         {"name": "func_800720FC", "start": "0x800720FC", "end": "0x800721F0", "size": 244},
         {"name": "func_800482D0", "start": "0x800482D0", "end": "0x800483C0", "size": 240},
         {"name": "func_8004F688", "start": "0x8004F688", "end": "0x8004F73C", "size": 180},
@@ -3542,6 +3787,7 @@
         {"name": "func_80058C74", "start": "0x80058C74", "end": "0x80058D5C", "size": 232},
         {"name": "func_80058E7C", "start": "0x80058E7C", "end": "0x80058F60", "size": 228},
         {"name": "func_80053EA0", "start": "0x80053EA0", "end": "0x80053F20", "size": 128},
+        {"name": "func_80053F20", "start": "0x80053F20", "end": "0x80053F58", "size": 56},
         {"name": "func_80064528", "start": "0x80064528", "end": "0x80064548", "size": 32},
         {"name": "func_80010038", "start": "0x80010038", "end": "0x8001007C", "size": 68},
         {"name": "func_8001B9C8", "start": "0x8001B9C8", "end": "0x8001BA10", "size": 72},
@@ -3583,6 +3829,12 @@
           "start": "0x80045278",
           "end": "0x80045284",
           "size": 12
+        },
+        {
+          "name": "func_80045284",
+          "start": "0x80045284",
+          "end": "0x80045398",
+          "size": 276
         },
         {
           "name": "func_80048488",
@@ -3661,6 +3913,12 @@
           "start": "0x8002C9D4",
           "end": "0x8002CA4C",
           "size": 120
+        },
+        {
+          "name": "func_800486D0",
+          "start": "0x800486D0",
+          "end": "0x80048C48",
+          "size": 1400
         },
         {
           "name": "func_800483C0",
