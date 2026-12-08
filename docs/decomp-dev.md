@@ -120,6 +120,12 @@ invented counts. In `config/base-matches.json`, `symbols` is the byte-verified
 exact-match allowlist and alone contributes to `matched_code` and
 `matched_functions`. The separately listed `fuzzy_sources` contribute only to
 objdiff's heuristic `fuzzy_match_percent`; they do not increase exact counters.
+In `l0/functions` these include the two [square-root backends](../src/game/gte_sqrt_backends.c)
+and the [rotation generator](../src/game/func_80077C50.c). Their per-function
+scores compare code emitted by the L0 Zig/Clang profile with the original
+instructions. A lower score can reflect register allocation or scheduling; it
+is not a percentage of inputs that produce the correct result. Behavioral
+checks and their limits are documented [separately](player-bubsy.md).
 The `data_sources` entries are checked against the original executable and
 contribute only to `total_data`/`matched_data`, not to code bytes or matched
 functions.

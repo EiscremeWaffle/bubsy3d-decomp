@@ -11,7 +11,10 @@
         "-ffunction-sections", "-fdata-sections", "-DBUBSY3D_MATCH_ORIGINAL_L0"
       ],
       "compiler_profile": "Experimental MIPS-II scheduling profile for this getter only; the emitted instructions are MIPS-I. This is not claimed to be the original Bubsy toolchain.",
-      "fuzzy_sources": [],
+      "fuzzy_sources": [
+        {"source": "src/game/gte_sqrt_backends.c", "symbols": ["func_800764D0", "func_80076554"]},
+        {"source": "src/game/func_80077C50.c", "symbols": ["func_80077C50"]}
+      ],
       "matching_sources": [
         {
           "source": "src/game/func_80032A2C.c",

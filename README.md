@@ -11,10 +11,10 @@
 <img src="https://decomp.dev/EiscremeWaffle/bubsy3d-decomp.svg?w=512&h=256" width="512" height="256">
 </p>
 
-[![Code Progress]][progress]
+[![Compiled similarity]][progress]
 [![matched]][progress]
 
-[Code Progress]: https://decomp.dev/EiscremeWaffle/bubsy3d-decomp.svg?mode=shield&measure=code&label=Code
+[Compiled similarity]: https://decomp.dev/EiscremeWaffle/bubsy3d-decomp.svg?mode=shield&measure=fuzzy_match_percent&label=Compiled+Similarity
 
 [progress]: https://decomp.dev/EiscremeWaffle/bubsy3d-decomp
 
@@ -22,7 +22,9 @@
 
 A decompilation project of Bubsy 3D USA executable `SLUS_001.10`. 
 This is a W.I.P., not nearly a complete source rebuild or whole-game decomp. 
-The current scoped report tracks exact and fuzzy matches separately; see the [code map](docs/code-map.md).
+The first badge shows objdiff's compiled-code similarity across the [mapped code](docs/code-map.md);
+the second counts only exact functions. Neither measures gameplay accuracy. See the
+[grounded movement draft](docs/player-bubsy.md#grounded-movement-draft) for behavioral evidence.
 
 | Region | Serial | Executable | SHA-1 |
 |---|---|---|---|

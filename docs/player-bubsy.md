@@ -3,6 +3,26 @@
 This is a byte-grounded first decompilation pass, not a finished matching C
 implementation. The USA executables are still the authority for behavior.
 
+## Grounded movement draft
+
+On the tested L0 turn path, a queued input reaches the controller and grounded
+handler. The movement consumer applies the pending turn: the [rotation
+generator](../src/game/func_80077C50.c) builds a matrix from three signed angles,
+then composition and basis conversion update the actor's orientation. Starting
+from an identity basis, the [route test](../tests/test_original_controller_route.py)
+observes opposite turns for pad bits 13 and 15 and a cleared pending vector.
+It supplies the move request explicitly; this is not a full gameplay simulation.
+
+The [square-root drafts](../src/game/gte_sqrt_backends.c) model the table-based
+length calculations used by movement. In the [grounded transform test](../tests/test_original_grounded_transform.py),
+the native C and emulated original agree on the output buffers and observed
+calls for 2,400 cases with the square-root backend enabled.
+
+To see compiled similarity, find `func_80077C50`, `func_800764D0`, and
+`func_80076554` under `l0/functions` in the [scoped report](../config/code-report.json).
+Each has its own `fuzzy_match_percent`. These scores compare instructions,
+not outcomes: the tested cases can agree even when the compiled code differs.
+
 ## Model Selection
 
 The shared L0 level routine at `0x800296B4` is identified by four embedded model
@@ -339,10 +359,9 @@ unchanged, and returns the output pointer. The
 and random cases, including overlapping angle/output arrays and adversarial
 table entries. The optional original-MIPS regression checks 32,508 cases with
 the original table and synthetic extreme entries, including additional partial
-overlaps and complete surrounding-memory preservation. The pinned compiler
-currently emits 616 bytes for this candidate, 36 bytes short of the original
-652-byte body, with 195 matching byte positions; it is not a byte match and
-receives no match credit. The lookup table itself remains external.
+overlaps and complete surrounding-memory preservation. The L0 report compares
+this draft with the 652-byte original as a fuzzy candidate, not an exact match.
+The lookup table itself remains external.
 
 The preparation path's `func_8005541C` at `0x8005541C..0x80055674` now matches
 all 600 bytes from plain C with natural register allocation. It visits matrix
@@ -2699,11 +2718,12 @@ models those reads without embedding executable data. Native tests exercise
 100,194 boundary/random inputs per backend, wrapper integration, and wrapped
 vector sums. The optional original-MIPS regression checks 33,504 backend cases
 against the original and a synthetic lookup domain with a modeled GTE count.
-The source is not byte-matched: the current compiled candidate bodies are 124
-and 144 bytes versus the original 132 and 148 bytes, respectively. Inlining the
-normalization and lookup helpers brought both candidates closer in size, but
-neither backend is included in exact-match totals. The model does not verify
-physical GTE timing or flags.
+The two drafts share the normalization and signed-sample lookup. The integer
+backend wraps the scaled sample to 32 bits before removing 12 fractional bits;
+the other backend keeps the fixed-point scale and uses a logical right shift
+when the scale is negative. The L0 report compares their compiled instructions
+with the 132- and 148-byte originals as fuzzy candidates. Neither counts as an
+exact function. The tests do not verify physical GTE timing or flags.
 
 `func_800227A4` also calls the 148-byte `func_80062E50`; its C source in
 `src/game/func_80062E50.c` byte-matches L0. It takes absolute differences on
