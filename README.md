@@ -50,8 +50,4 @@ exact byte matches are counted.
 - [GitHub and decomp.dev publication](docs/decomp-dev.md)
 
 
-# LLM Usage
-Due to how LLMs currently used to screw over Indie developers and make vibe coded ports of retro games...
-I feel i gotta say that even tho I do use AI for alot of the decompiling process I dont let it vibe code this and just make guesses
-Everything will end up being a exact byte for byte matche of the original source code in C 
-accuracy is the highest priority
+
