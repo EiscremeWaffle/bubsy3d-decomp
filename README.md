@@ -34,6 +34,11 @@ the second counts only exact functions. Neither measures gameplay accuracy. See 
 Mostly just to figure out what makes the game such a mess under the hood 
 I'm not planning on any kinda port or 'fix' of the game is just wanna take it apart out of my own curiosity!
 
+## AI Usage
+
+I've made basically everything relating to documentation and decompilation using AI i kinds regret it now looking back.
+I really wanted to figure out Bubsy 3D I've chosen to stop for now due to me actually really disliking AI in any other field and it being kinda Hypocritical to still do this... I hope this can be continued sometime tho!
+
 ## Contributing
 
 Wanna help? Start with the [contribution guide](CONTRIBUTING.md). It
